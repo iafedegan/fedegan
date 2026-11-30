@@ -155,7 +155,7 @@ export async function enviarFormulario(fd: FormData): Promise<EnvioEstado> {
     if (c.tipo === "tabla") {
       // Las filas llegan como JSON en un campo oculto; validarRespuestas descarta lo que no tenga la forma esperada.
       try {
-        const v = JSON.parse(String(fd.get(nombre) ?? "[]").slice(0, 200_000));
+        const v = JSON.parse(String(fd.get(nombre) ?? "[]").slice(0, 900_000));
         valores[c.id] = Array.isArray(v) ? v : [];
       } catch {
         valores[c.id] = [];

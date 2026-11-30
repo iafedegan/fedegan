@@ -96,7 +96,8 @@ export type RespuestaForm = { id: string; e: string; v: Valor };
 
 export const MAX_CAMPOS = 60;
 export const MAX_COLUMNAS = 12;
-export const MAX_FILAS = 40;
+// El cargo con más tareas del catálogo tiene 92; se deja margen para las actividades adicionales.
+export const MAX_FILAS = 200;
 /** Campos que no piden respuesta (solo organizan el formulario). */
 export const esPregunta = (t: TipoCampoForm) => t !== "seccion";
 export const esFilas = (v: Valor | undefined): v is Fila[] => Array.isArray(v) && v.some((x) => typeof x === "object" && x !== null);
