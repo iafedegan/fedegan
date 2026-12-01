@@ -1,7 +1,7 @@
 "use client";
 
 import "./formulario.css";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AlertCircle, Briefcase, Copy, Loader2, Paperclip, Plus, Search, Send, Sparkles, Trash2 } from "lucide-react";
 import { enviarFormulario } from "@/lib/cms/formularios-actions";
 import {
@@ -209,6 +209,30 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
   const [error, setError] = useState("");
   const [hecho, setHecho] = useState(false);
   const [pending, start] = useTransition();
+  // Avance guardado en este navegador: se recupera al volver (reinicio del equipo, pestaña cerrada) y se borra al enviar.
+  const clave = `fp-avance:${slug}`;
+  const [recuperado, setRecuperado] = useState(false);
+  const cargado = useRef(false);
+  useEffect(() => {
+    if (preview) return;
+    try {
+      const g = JSON.parse(localStorage.getItem(clave) ?? "null") as { v?: Record<string, Valor> } | null;
+      // Leer el almacenamiento del navegador solo se puede hacer ya montado (en el servidor no existe).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (g?.v && Object.keys(g.v).length) { setValores(g.v); setRecuperado(true); }
+    } catch {}
+    cargado.current = true;
+  }, [clave, preview]);
+  useEffect(() => {
+    if (preview || !cargado.current || hecho) return;
+    const t = window.setTimeout(() => {
+      try {
+        if (Object.keys(valores).length) localStorage.setItem(clave, JSON.stringify({ v: valores, t: Date.now() }));
+        else localStorage.removeItem(clave);
+      } catch {}
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [valores, clave, preview, hecho]);
   const esquema = aplicarCatalogo(base, mapas, valores);
   const ver = visibles(esquema.campos, valores);
   const poner = (id: string, v: Valor) =>
@@ -336,6 +360,7 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
         start(async () => {
           const r = await enviarFormulario(fd);
           if (r.ok) {
+            try { localStorage.removeItem(clave); } catch {}
             setHecho(true);
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else setError(r.error ?? "No se pudo enviar. Intente de nuevo.");
@@ -344,6 +369,13 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
     >
       <input type="hidden" name="slug" value={slug} />
       <div aria-hidden style={{ position: "absolute", left: "-9999px" }}><label>Sitio web <input name="sitio_web" tabIndex={-1} autoComplete="off" /></label></div>
+
+      {recuperado && (
+        <div className="fp-seccion flex flex-wrap items-center justify-between gap-3 !py-3 text-sm" role="status">
+          <span><b>Recuperamos su avance.</b> Se guarda solo en este navegador mientras usted responde.</span>
+          <button type="button" className="fp-enlace" onClick={() => { try { localStorage.removeItem(clave); } catch {} setValores({}); setRecuperado(false); window.scrollTo({ top: 0 }); }}>Empezar de nuevo</button>
+        </div>
+      )}
 
       {obligatorias.length > 0 && (
         <div className="fp-progreso" aria-live="polite">
