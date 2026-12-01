@@ -2739,3 +2739,5 @@ footer[data-region="footer"] .text-white\/65, footer[data-region="footer"] [clas
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot::after { border-color: #10240f; }
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot.is-active::after { background: #10240f; }
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot:hover { filter: brightness(1.08); }
+/* Logo de PSE dentro de la píldora de «Zona de pagos» del índice lateral. */
+.sw-rail .sw-item[data-id="pagos"] > .sw-dot::before { content: ""; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: url(/brand/pse-logo.png) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
