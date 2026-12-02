@@ -2744,3 +2744,8 @@ footer[data-region="footer"] .text-white\/65, footer[data-region="footer"] [clas
 
 /* Páginas editoriales en tono oscuro (p. ej. Zona de pagos): fondo verde oscuro de la marca, no negro. */
 html[data-theme="esmeralda"]:has(.mx-hero) { background: #0a1c12; --bg: #0a1c12; --bg-muted: #0d2418; --bg-sunken: #0b1f15; --surface-solid: #10291b; --card-a: #12301f; --card-b: #0a1c12; }
+
+/* Rail: fondo más opaco y subítems resaltados */
+.sw-rail { background: rgba(7, 27, 19, 0.92) !important; }
+.sw-rail .sw-sub { color: #ffd23f !important; font-weight: 700; text-shadow: none; }
+.sw-rail .sw-sub:hover, .sw-rail .sw-sub:focus-visible { color: #fff2b0 !important; }
