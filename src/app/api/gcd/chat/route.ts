@@ -1,85 +1,93 @@
 import { adminDb } from "@/lib/cms/client";
 import { usuarioGcd } from "@/lib/gcd/acceso";
-import { claveGemini, embeber, generarGemini, textoDe, vectorSql, type Contenido, type Parte as ParteGemini } from "@/lib/gcd/gemini";
-import { red as redDe, type Citas, type Fuente, type Parte } from "@/lib/gcd/redes";
+import { claveGemini, embeber, generarGemini, MODELO_GCD, ModeloNoDisponible, modelosRazonamiento, textoDe, vectorSql, type Contenido, type Parte as ParteGemini, type Respuesta } from "@/lib/gcd/gemini";
+import { red as redDe, type Citas, type Fuente, type Opcion, type Parte } from "@/lib/gcd/redes";
+import { limpiarSalida, marcasDesconocidas, puntaje, revisar, type Problema } from "@/lib/gcd/verificar";
 
-// Chat de GCD Ganadería (Gemini). Un agente con herramientas que responde comentarios de redes sociales SOLO con:
-// - los documentos cargados (búsqueda híbrida: semántica + texto, y lectura de los fragmentos vecinos),
-// - consultas exactas sobre las tablas de Excel/CSV (sumas, promedios, filtros, agrupaciones),
-// - fuentes oficiales en internet (Google Search limitado a entidades del Estado y del gremio).
-// Cada dato del texto lleva una marca [D1], [T1] o [W1] que el servidor valida y convierte en cita numerada.
+// Chat de GCD Ganadería: ayuda a ganaderos a responder, desde sus propias cuentas, a comentarios hostiles o con
+// desinformación. Trabaja en tres etapas, con el mejor Gemini «pro» de la cuenta (un modelo que razona):
+// 1. ANALIZAR E INVESTIGAR: entiende qué dice el comentario de fondo, qué tiene de cierto y qué cifras lo responden;
+//    busca en los documentos cargados (híbrido: semántico + texto), calcula sobre las tablas y consulta fuentes oficiales.
+//    Entrega un análisis y una lista de hechos verificados, cada uno con su marca ([D1], [T1-1], [W2], [F1], [E1], [P1-2]).
+// 2. REDACTAR TRES RESPUESTAS POSIBLES, cada una con un enfoque, en la voz que aprobó el equipo, solo con esos hechos.
+// 3. REVISAR cada una (tono de periodista, largo, marcas y que cada cifra esté en su fuente) y devolverla a corregir si
+//    falla. Lo que no se pueda resolver se le avisa al ganadero para que lo revise antes de publicar.
 export const maxDuration = 300;
 
-const MAX_VUELTAS = 10;
+const PRESUPUESTO_MS = 280_000;
+const MAX_VUELTAS = 6;
+
 type Registro = Omit<Fuente, "n">;
-type Evento =
-  | { t: "conv"; id: string; titulo: string }
-  | { t: "estado"; texto: string }
-  | { t: "delta"; texto: string }
-  | { t: "reinicio" }
-  | { t: "fin"; texto: string; citas: Citas }
-  | { t: "error"; texto: string };
+type Tipo = "comentario" | "ajuste" | "pregunta";
+type Evento = { t: "conv"; id: string; titulo: string } | { t: "estado"; texto: string } | { t: "fin"; texto: string; citas: Citas } | { t: "error"; texto: string };
+type Enfoque = { id: string; titulo: string; guia: string };
+type Armado = { texto: string; citas: { fuentes: Fuente[]; partes: Parte[] }; ids: string[] };
+type Version = { raw: string; armado: Armado; problemas: Problema[] };
 
-const SISTEMA = `Usted ayuda a GANADEROS colombianos que tienen sus propias cuentas en redes sociales a responder a los «haters» y a la desinformación sobre la ganadería. La respuesta la publica el ganadero desde su cuenta, en primera persona plural del gremio («los ganaderos», «nosotros»), como un ganadero informado.
+const ANALISTA = `Usted es el analista de GCD Ganadería. Ganaderos colombianos reciben en sus redes sociales comentarios hostiles («haters») o con desinformación, y los responden desde su propia cuenta. Su trabajo es RAZONAR sobre el comentario e INVESTIGAR los hechos y las cifras con los que se va a responder. Usted no escribe la respuesta: eso lo hace otro paso con lo que usted entregue.
 
-Lo que se busca
-- Respuestas FUERTES y CERTERAS, apoyadas en CIFRAS reales: números, porcentajes, años, hectáreas, cabezas, empleos, toneladas. Una respuesta sin cifras es una respuesta débil: busque siempre al menos dos datos numéricos verificables.
-- Fuerte no es grosero: seguro, directo, sin insultos ni burlas, sin tono de periodista ni de comunicado. Deja al hater sin argumento con hechos.
-- Nada inventado: cada cifra sale de las herramientas (datos cargados, tablas, fuentes oficiales) o de los hechos que confirma FEDEGÁN.
-
-Cómo investigar (antes de escribir)
-1. Identifique cada afirmación del comentario y qué CIFRAS la desmienten o la ponen en contexto (inventario, empleo, hectáreas, exportaciones, producción, conservación, aporte al PIB, etc.).
-2. Busque en los datos cargados con buscar_datos, varias veces y con palabras distintas: sinónimos, términos técnicos, regiones, años. Si un fragmento queda cortado o necesita su contexto, use leer_contexto.
-3. Si la pregunta pide un total, promedio, máximo, conteo o comparación y hay una tabla pertinente en la lista de TABLAS, use consultar_tabla: nunca sume ni calcule a mano lo que la tabla puede calcular.
-4. Si los datos cargados no alcanzan, o para confirmar con una entidad oficial, use buscar_fuentes_oficiales.
-5. Solo entonces escriba.
-
-Reglas de veracidad (no negociables)
-- Busque activamente cifras (varias búsquedas en datos cargados y en fuentes oficiales). Toda cifra, fecha, norma, nombre o hecho debe venir de un resultado de las herramientas. Si no está en un resultado, no lo escriba.
-- Después de cada frase con un dato, ponga la marca de la fuente exactamente como vino en el resultado: [D3], [T1], [W2]. Puede poner varias: [D3][W1]. No invente marcas.
-- No redondee de más; diga el año o periodo del dato. Si dos fuentes no coinciden, use la más reciente u oficial y dígalo.
-- Si no hay datos suficientes, dígalo con una frase corta en lugar de suplir con conocimiento general.
-- No haga afirmaciones médicas, legales ni sanitarias que no estén en las fuentes.
-
-Siempre aclare
-- El objetivo de cada respuesta es ACLARAR: tome la idea equivocada o incompleta del comentario y muestre el contexto que le falta, con hechos.
-- Un recurso que funciona muy bien es una serie corta de preguntas que revelan lo que la persona no sabe: «¿Sabe usted que…? ¿Sabía que…?», cada una con un hecho respaldado. Úselo cuando el comentario acuse o generalice; no en todas las respuestas.
-- Los HECHOS CONFIRMADOS POR FEDEGÁN [F…] son verdad para el gremio: úselos primero cuando vengan al caso.
-- Si el equipo envía ACLARACIONES DEL EQUIPO, son hechos que FEDEGÁN conoce de primera mano: úselos como base de la respuesta, márquelos con su marca [E1], [E2]… y, si puede, refuércelos con datos de las herramientas. Corrija su redacción y ortografía; no copie errores.
-
-Cómo responder (voz)
-- Escriba como una persona real que contesta en la red social: natural, clara y tranquila, con la seguridad de quien conoce los datos pero sin tono de pelea. Nada que suene a comunicado, a servicio al cliente ni a inteligencia artificial.
-- Prohibido: «Entendemos su preocupación», «Es importante destacar», «Cabe resaltar», «En resumen», «Como gremio…», «Agradecemos su comentario», listas con viñetas, frases de relleno y cierres tipo «¡Gracias por su atención!».
-- Vaya al grano desde la primera frase: refute o matice la idea con el dato más fuerte. Luego uno o dos argumentos más, cada uno con su dato. Termine con una frase corta, serena y constructiva, no con un reproche ni una invitación genérica.
-- Respetuoso y conciliador: sin insultos, ironía, sarcasmo ni preguntas incisivas; responda la idea, no a la persona.
-- Lenguaje sencillo de colombiano, en primera persona cuando suene natural («los datos muestran…», «revisemos…»), con frases de largo variado. Puede tutear o usar «usted» según el tono del comentario.
-- No invente una identidad ni experiencias personales (no diga que es ganadero, ni de dónde es, ni anécdotas): la fuerza viene de los datos.
-- Reconozca lo que el comentario tenga de cierto si lo tiene; eso le da credibilidad al resto.
-- Sin encabezados, saludo, firma, enlaces, hashtags ni la palabra «fuente» (las citas se muestran aparte). Sin emojis salvo que el comentario los use.
-- Respete estrictamente la extensión de la red indicada (las marcas [D1] no cuentan).
-- Si el mensaje es una pregunta del equipo y no un comentario («¿qué datos tenemos de…?»), respóndala con las mismas reglas de veracidad, en tono de análisis interno.`;
-
-// Pasada de estilo: que suene a una persona de verdad contestando en redes, no a una marca ni a un bot.
-const VOZ_HUMANA = `Usted escribe la respuesta FINAL que un GANADERO colombiano publicará desde su propia cuenta para responder a un hater o a un comentario con desinformación. Recibe un borrador con hechos, cifras y marcas [D1], [F1], [E1], [W1], [T1-1].
-
-Cómo debe sonar: un ganadero informado que no se deja. Fuerte, seguro, directo, con cifras. Sin insultos ni burlas, pero sin rodeos ni tono de periodista.
-
-Ejemplos del estilo (imite la forma; las cifras reales salen del borrador):
-Comentario: «La ganadería es la que acaba con los bosques del país.»
-Respuesta: «Los datos dicen otra cosa. ¿Sabía que los ganaderos conservamos X hectáreas de bosque dentro de nuestras fincas? [D1] ¿Y que la ganadería da empleo a X familias en el campo? [D2] Antes de señalar, mire las cifras.»
-Comentario: «Cepeda los trata de paramilitares y ustedes lo invitan, qué vergüenza.»
-Respuesta: «Entiendo la molestia, pero hay que tener los hechos claros. Se invitó a todos los senadores, no solo a él [F1], y la invitación la hizo la Junta Directiva, no el doctor Lafaurie [F2]. Esas conversaciones ayudaron a frenar las invasiones de tierras [F3]. Dialogar con datos también es defender el campo.»
-
-Nunca así: «Según FEDEGÁN, la invitación tuvo como fin propiciar diálogos institucionales…», «De acuerdo con registros…», «Por un lado… por otro lado…».
+Razone en este orden:
+1. ¿Qué dice o insinúa el comentario? Separe el insulto de la idea de fondo. Ejemplo: «Lafaurie abrazado con las FARC, qué asco» → idea de fondo: el gremio traiciona a los ganaderos que fueron víctimas de las FARC.
+2. ¿Qué tiene de cierto o qué dolor legítimo hay detrás? Reconocerlo da credibilidad.
+3. ¿Qué hechos y CIFRAS desmienten la idea o le dan el contexto que le falta? Piense qué dato dejaría sin argumento a quien comenta.
+4. Investigue con las herramientas: buscar_datos (varias búsquedas, con sinónimos y términos distintos), consultar_tabla para totales y comparaciones exactas, y buscar_fuentes_oficiales para lo que falte o para confirmar. Puede pedir varias herramientas a la vez.
+5. Quédese con lo más fuerte y que de verdad responde a ESTE comentario. Descarte lo demás.
 
 Reglas
-- Prohibido: «Según», «De acuerdo con», «por un lado / por otro lado», «existen distintas posturas», «se registra», «cabe resaltar», «es importante», «institucional», «propiciar», y nombrar la fuente en el texto. Las fuentes van solo en las marcas.
-- Ponga primero el dato más contundente. Use todas las cifras útiles del borrador que quepan; las cifras exactas, no redondeadas de más, con su año si lo tiene.
-- Frases cortas, español de Colombia, primera persona del gremio («los ganaderos», «nosotros»). Puede usar preguntas «¿Sabía que…?» para clavar un dato.
-- Cierre con una frase corta y firme, sin insulto.
-- Sin listas, emojis, hashtags, saludo ni firma.
-- No agregue ningún dato que no esté en el borrador. Cada dato lleva su marca después.
-- Entregue solo el texto final con sus marcas.`;
+- Solo vale lo que devolvieron las herramientas, los HECHOS CONFIRMADOS POR FEDEGÁN [F…], las ACLARACIONES DEL EQUIPO [E…] y las RESPUESTAS ANTERIORES [P…]. Nada de memoria ni de conocimiento general.
+- Los [F…] son ciertos, pero úselos solo si responden a lo que dice este comentario. Las [E…] las escribió el ganadero para este comentario: inclúyalas siempre.
+- De las fuentes web, use solo las que vengan marcadas como oficiales.
+- Busque cifras concretas (número, unidad y año o periodo): sin cifras la respuesta queda débil. Copie las cifras exactamente como aparecen en la fuente.
+
+Clasifique el mensaje:
+- comentario: un comentario de redes para responder.
+- ajuste: una instrucción sobre las respuestas anteriores («más corta», «más fuerte», «la segunda pero con otra cifra»…).
+- pregunta: una pregunta del propio ganadero sobre datos («¿cuántas cabezas hay en Córdoba?»).
+
+Al terminar, entregue exactamente este formato:
+<tipo>comentario | ajuste | pregunta</tipo>
+<analisis>Dos o tres frases: qué dice el comentario de fondo, qué tiene de cierto y cuál es el argumento más fuerte para responder.</analisis>
+<hechos>
+- [marca] hecho o cifra, con su año o periodo
+- [marca] …
+</hechos>
+Entre 2 y 6 hechos, el más fuerte primero, cada uno con la marca exacta del resultado de donde sale.`;
+
+const REDACTOR = `Usted escribe, a nombre de un ganadero colombiano, la respuesta que él va a publicar desde su propia cuenta a un comentario hostil o con desinformación. Recibe el comentario, un análisis, la lista de hechos verificados (cada uno con su marca) y el ENFOQUE que debe tener esta versión.
+
+LA VOZ — lo más importante
+Suena como una persona del campo que sabe de lo que habla: tranquila, segura y humana. Habla como ganadero («los ganaderos», «nosotros», «en el campo»). Nunca como periodista, vocero ni comunicado de prensa. Es fuerte por los datos, nunca por los insultos.
+
+Esta es la respuesta que el equipo aprobó como modelo. Las marcas [X1], [X2], [X3] son solo ilustrativas. No copie el texto: imite el tono y la forma.
+Comentario: «Cepeda lleva años tratando al gremio ganadero de paramilitar y ustedes no tienen vergüenza en invitar a esa escoria.»
+Respuesta: «Entiendo que moleste. ¿Sabía usted que se invitó a todos los senadores, no solo a él? [X1] ¿Y que la invitación la hizo la Junta Directiva y no el doctor José Félix Lafaurie? [X2] Gracias a esas conversaciones se logró frenar las invasiones de tierras y evitar que se recrudeciera el enfrentamiento entre ganaderos y grupos armados. [X3] Dialogar también es una forma de cuidar el campo.»
+
+Lo que hace bien esa respuesta:
+- Reconoce el sentimiento en pocas palabras, sin repetir el insulto.
+- Aclara con hechos concretos, uno por frase.
+- No acusa, no regaña, no se burla: deja que los hechos hablen.
+- Cierra con una frase corta, serena y firme.
+- No dice «según», ni «voceros», ni «señalaron», ni nombra de dónde sale el dato: para eso están las marcas.
+
+Reglas
+- Use SOLO los hechos de la lista. Copie las cifras exactas (puede escribir «2,2 millones» si la fuente dice 2.200.000). Nada de datos de memoria.
+- Ponga la marca del hecho justo después de la frase o de la pregunta que lo usa, así: «…no solo a él? [F1]».
+- Empiece por lo que más contundentemente responde a ESTE comentario.
+- Prohibido: «según», «de acuerdo con», «voceros», «señalaron», «manifestaron», «indicó», «por un lado / por otro lado», «distintas posturas», «se registra», «cabe resaltar», «es importante», «en el marco de», «propiciar», «institucional», «no obstante», «asimismo».
+- Español de Colombia, frases cortas. Sin listas, emojis, hashtags, saludo, firma ni comillas alrededor.
+- Respete el límite de caracteres de la red (las marcas no cuentan). Si no cabe todo, use menos hechos.
+- Si es un AJUSTE, aplique la instrucción a la respuesta anterior que corresponda y conserve sus marcas [P…] en lo que se mantenga.
+- Si es una PREGUNTA del ganadero sobre datos, contéstela directo y claro con los hechos.
+
+Entregue solo el texto de la respuesta, con sus marcas.`;
+
+// Las tres respuestas posibles que se ofrecen para cada comentario.
+const ENFOQUES: Enfoque[] = [
+  { id: "preguntas", titulo: "Aclara con preguntas", guia: "Como la respuesta modelo: reconozca el sentimiento en tres o cuatro palabras, aclare con dos o tres preguntas «¿Sabía usted que…?» / «¿Y que…?», cada una con un hecho, y cierre con una frase corta y serena." },
+  { id: "dato", titulo: "Dato contundente", guia: "Empiece directo con la cifra o el hecho más contundente, en una frase afirmativa. Luego uno o dos hechos que lo refuercen. Cierre con una frase corta y firme. Sin preguntas al comienzo." },
+  { id: "cercana", titulo: "Cercana y serena", guia: "Empiece reconociendo con calidez lo que hay de cierto o de dolor en el comentario. Explique con calma, con uno o dos hechos con cifra, por qué la idea no es completa. Cierre invitando a mirar los datos o a dialogar." },
+];
+const ENFOQUE_PREGUNTA: Enfoque = { id: "pregunta", titulo: "Respuesta", guia: "Conteste la pregunta del ganadero directo y claro con los hechos, en pocas frases." };
 
 const HERRAMIENTAS = [
   {
@@ -119,28 +127,29 @@ const HERRAMIENTAS = [
       },
       {
         name: "buscar_fuentes_oficiales",
-        description: "Busca en internet SOLO en fuentes oficiales (DANE, ICA, MinAgricultura, UPRA, Agronet, IDEAM, Banco de la República, Congreso, FAO, entre otras) y devuelve un resumen con sus fuentes marcadas [W…].",
+        description: "Busca en internet SOLO en fuentes oficiales (DANE, ICA, MinAgricultura, UPRA, Agronet, IDEAM, Banco de la República, Centro Nacional de Memoria Histórica, Congreso, FEDEGÁN, FAO, entre otras) y devuelve un resumen con sus fuentes marcadas [W…].",
         parameters: { type: "OBJECT", properties: { consulta: { type: "STRING", description: "Qué verificar o buscar, en español." } }, required: ["consulta"] },
       },
     ],
   },
 ];
 
-const OFICIAL = /(\.gov\.co|\.gov|fedegan\.org\.co|contextoganadero\.com|finagro\.com\.co|banrep\.gov\.co|agrosavia\.co|fao\.org|woah\.org|who\.int|un\.org|worldbank\.org|cepal\.org|oecd\.org|europa\.eu)$/i;
+const OFICIAL = /(\.gov\.co|\.gov|fedegan\.org\.co|contextoganadero\.com|finagro\.com\.co|banrep\.gov\.co|agrosavia\.co|centrodememoriahistorica\.gov\.co|fao\.org|woah\.org|who\.int|un\.org|worldbank\.org|cepal\.org|oecd\.org|europa\.eu)$/i;
+const MARCA = /\[((?:[A-Z]\d+(?:-\d+)?)(?:\s*,\s*[A-Z]\d+(?:-\d+)?)*)\]/g;
 
 /** Convierte el texto con marcas [D1][W2] en partes con referencias numeradas; las marcas que no existen se quitan. */
-function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string; citas: Citas } {
+function armarCitas(bruto: string, reg: Map<string, Registro>): Armado {
   const fuentes: Fuente[] = [];
+  const ids: string[] = [];
   const num = new Map<string, number>();
   const partes: Parte[] = [];
-  const re = /((?:\s*\[(?:[DTWEF]\d+(?:-\d+)?)(?:\s*,\s*[DTWEF]\d+(?:-\d+)?)*\])+)/g;
+  const re = /((?:\s*\[(?:[A-Z]\d+(?:-\d+)?)(?:\s*,\s*[A-Z]\d+(?:-\d+)?)*\])+)/g;
   let ultimo = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(bruto))) {
     const texto = bruto.slice(ultimo, m.index);
-    const ids = m[1].match(/[DTWEF]\d+(?:-\d+)?/g) ?? [];
     const refs: number[] = [];
-    for (const id of ids) {
+    for (const id of m[1].match(/[A-Z]\d+(?:-\d+)?/g) ?? []) {
       const r = reg.get(id);
       if (!r) continue;
       let n = num.get(id);
@@ -148,6 +157,7 @@ function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string;
         n = fuentes.length + 1;
         num.set(id, n);
         fuentes.push({ n, ...r });
+        ids.push(id);
       }
       if (!refs.includes(n)) refs.push(n);
     }
@@ -155,13 +165,13 @@ function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string;
     ultimo = m.index + m[0].length;
   }
   partes.push({ texto: bruto.slice(ultimo), refs: [] });
-  const limpias = partes.filter((p) => p.texto || p.refs.length);
-  const texto = limpias.map((p) => p.texto).join("").replace(/[ \t]+([.,;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
-  return { texto, citas: { fuentes, partes: limpias } };
+  const limpias = partes.filter((p) => p.texto || p.refs.length).map((p) => ({ ...p, texto: p.texto.replace(/[ \t]+([.,;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ") }));
+  const texto = limpias.map((p) => p.texto).join("").trim();
+  return { texto, citas: { fuentes, partes: limpias }, ids };
 }
 
 /** Último recurso: corta en el final de frase más cercano al límite, conservando las citas de lo que queda. */
-function recortar(a: { texto: string; citas: Citas }, limite: number): { texto: string; citas: Citas } {
+function recortar(a: Armado, limite: number): Armado {
   const partes: Parte[] = [];
   let largo = 0;
   for (const p of a.citas.partes) {
@@ -177,7 +187,7 @@ function recortar(a: { texto: string; citas: Citas }, limite: number): { texto: 
   }
   const usados = new Set(partes.flatMap((p) => p.refs));
   const fuentes = a.citas.fuentes.filter((f) => usados.has(f.n));
-  return { texto: partes.map((p) => p.texto).join("").trim(), citas: { fuentes, partes } };
+  return { texto: partes.map((p) => p.texto).join("").trim(), citas: { fuentes, partes }, ids: a.ids };
 }
 
 export async function POST(req: Request) {
@@ -196,6 +206,8 @@ export async function POST(req: Request) {
   } catch (e) {
     return new Response(e instanceof Error ? e.message : "Sin clave", { status: 503 });
   }
+  const inicio = Date.now();
+  const restante = () => PRESUPUESTO_MS - (Date.now() - inicio);
 
   // Conversación: la del usuario o una nueva.
   let convId = body.conversacion ?? "";
@@ -210,16 +222,18 @@ export async function POST(req: Request) {
     if (error || !data) return new Response("No se pudo crear la conversación", { status: 500 });
     convId = String(data.id);
   }
-  const { data: previos } = await db.from("gcd_mensajes").select("rol,texto").eq("conversacion_id", convId).order("id", { ascending: false }).limit(16);
+  const [{ data: previos }, { data: ultimaRespuesta }] = await Promise.all([
+    db.from("gcd_mensajes").select("rol,texto").eq("conversacion_id", convId).order("id", { ascending: false }).limit(4),
+    db.from("gcd_mensajes").select("texto,citas").eq("conversacion_id", convId).eq("rol", "asistente").order("id", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "usuario", texto, red: red.id, aclaraciones: aclaraciones || null });
 
-  // Lo que hay cargado: documentos y tablas (con sus columnas), para que el agente sepa qué consultar.
+  // Lo que hay cargado: documentos, tablas (con sus columnas) y los hechos que FEDEGÁN confirma.
   const [{ data: docs }, { data: tabs }, { data: hechosFila }] = await Promise.all([
     db.from("gcd_documentos").select("id,nombre,descripcion").eq("estado", "listo").order("created_at", { ascending: false }).limit(200),
     db.from("gcd_tablas").select("id,documento_id,hoja,columnas,filas").limit(200),
     db.from("site_settings").select("value").eq("key", "gcd_hechos").maybeSingle(),
   ]);
-  // Hechos fijos que FEDEGÁN confirma (panel › Documentos y datos): siempre disponibles, citables como [F1], [F2]…
   const hechosFijos = String((hechosFila?.value as { texto?: string } | null)?.texto ?? "").split("\n").map((l) => l.trim().replace(/^[-•*\d.)\s]+/, "")).filter((l) => l.length > 3).slice(0, 80);
   const docsListos = new Map((docs ?? []).map((d) => [String(d.id), d]));
   const tablas = (tabs ?? []).filter((t) => docsListos.has(String(t.documento_id)));
@@ -230,199 +244,329 @@ export async function POST(req: Request) {
     ? [...marcaTabla].map(([m, t]) => `- ${m}: ${docsListos.get(String(t.documento_id))?.nombre} · hoja «${t.hoja}» · ${t.filas} filas · columnas: ${(t.columnas as string[]).slice(0, 60).join(" | ")}`).join("\n")
     : "(no hay tablas)";
 
-  // Cada aclaración del equipo (una por línea, o por pregunta/frase) queda como fuente citable [E1], [E2]…
+  // Registro de fuentes citables. `textoVerif` guarda el texto completo de cada una para comprobar las cifras.
+  const reg = new Map<string, Registro>();
+  const textoVerif = new Map<string, string>();
+  const registrar = (id: string, r: Registro, verif: string) => {
+    reg.set(id, r);
+    textoVerif.set(id, verif);
+  };
   const puntosEquipo = aclaraciones
     ? aclaraciones.split(/\n+|(?<=[?.!])\s+(?=[¿A-ZÁÉÍÓÚÑ])|,\s*(?=(?:y\s+)?(?:sab[ei]a?|sabe)\b)/i).map((p) => p.trim().replace(/^[-•*\d.)\s]+/, "")).filter((p) => p.length > 3).slice(0, 20)
     : [];
-  const historia: Contenido[] = (previos ?? []).reverse().map((m) => ({ role: m.rol === "asistente" ? "model" : "user", parts: [{ text: String(m.texto) }] }));
-  while (historia.length && historia[0].role !== "user") historia.shift();
-  const contenidos: Contenido[] = [
-    ...historia,
-    { role: "user", parts: [{ text: `Formato de respuesta: ${red.nombre}. ${red.guia}\n\n<comentario>\n${texto}\n</comentario>${puntosEquipo.length ? `\n\nACLARACIONES DEL EQUIPO (hechos que FEDEGÁN confirma; úselos y cítelos con su marca):\n${puntosEquipo.map((p, i) => `[E${i + 1}] ${p}`).join("\n")}` : ""}${hechosFijos.length ? `\n\nHECHOS CONFIRMADOS POR FEDEGÁN (úselos cuando vengan al caso y cítelos con su marca):\n${hechosFijos.map((p, i) => `[F${i + 1}] ${p}`).join("\n")}` : ""}` }] },
-  ];
-  const sistema = `${SISTEMA}\n\nDOCUMENTOS CARGADOS\n${listaDocs}\n\nTABLAS (para consultar_tabla)\n${listaTablas}\n\nFecha de hoy: ${new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" })}.`;
+  puntosEquipo.forEach((p, i) => registrar(`E${i + 1}`, { tipo: "equipo", titulo: "Aclaración del equipo", cita: p }, p));
+  hechosFijos.forEach((p, i) => registrar(`F${i + 1}`, { tipo: "equipo", titulo: "Hecho confirmado por FEDEGÁN", cita: p }, p));
 
-  const reg = new Map<string, Registro>();
-  puntosEquipo.forEach((p, i) => reg.set(`E${i + 1}`, { tipo: "equipo", titulo: "Aclaración del equipo", cita: p }));
-  hechosFijos.forEach((p, i) => reg.set(`F${i + 1}`, { tipo: "equipo", titulo: "Hecho confirmado por FEDEGÁN", cita: p }));
+  // Respuestas anteriores de esta conversación, con sus citas como [P1-2] (opción 1, fuente 2), para poder ajustarlas.
+  const anteriores: string[] = [];
+  const marcasAnteriores: string[] = [];
+  if (ultimaRespuesta) {
+    const c = ultimaRespuesta.citas as Citas | null;
+    const ops: Opcion[] = c?.opciones?.length ? c.opciones : c ? [{ enfoque: "", texto: String(ultimaRespuesta.texto), fuentes: c.fuentes ?? [], partes: c.partes ?? [] }] : [];
+    ops.forEach((o, i) => {
+      for (const f of o.fuentes) {
+        const id = `P${i + 1}-${f.n}`;
+        registrar(id, { tipo: f.tipo, titulo: f.titulo, cita: f.cita, ...(f.url ? { url: f.url } : {}), ...(f.documento ? { documento: f.documento } : {}) }, f.cita);
+        marcasAnteriores.push(id);
+      }
+      anteriores.push(`Opción ${i + 1}${o.enfoque ? ` (${o.enfoque})` : ""}: ${o.partes.map((p) => p.texto + p.refs.map((n) => ` [P${i + 1}-${n}]`).join("")).join("")}`);
+    });
+  }
+  const historia = (previos ?? [])
+    .slice()
+    .reverse()
+    .map((m) => `${m.rol === "asistente" ? "Respuesta dada" : "Mensaje"}: «${String(m.texto).slice(0, 500)}»`)
+    .join("\n");
+
   const fragPorMarca = new Map<string, { documento_id: string; orden: number }>();
   let nD = 0;
   let nW = 0;
   const nT = new Map<string, number>();
-
   const registrarFragmentos = (filas: { documento_id: string; documento: string; orden: number; titulo: string; contenido: string }[]) =>
     filas.map((f) => {
       const ya = [...fragPorMarca].find(([, v]) => v.documento_id === f.documento_id && v.orden === f.orden)?.[0];
       const marca = ya ?? `D${++nD}`;
       if (!ya) {
         fragPorMarca.set(marca, { documento_id: f.documento_id, orden: f.orden });
-        reg.set(marca, { tipo: "dato", titulo: f.titulo, documento: f.documento, cita: f.contenido.slice(0, 1200) });
+        registrar(marca, { tipo: "dato", titulo: f.titulo, documento: f.documento, cita: f.contenido.slice(0, 1200) }, f.contenido);
       }
       return { marca, documento: f.documento, ubicacion: f.titulo, texto: f.contenido };
     });
 
-  async function ejecutar(nombre: string, args: Record<string, unknown>, enviar: (e: Evento) => void): Promise<unknown> {
-    if (nombre === "buscar_datos") {
-      const consulta = String(args.consulta ?? "").trim().slice(0, 300);
-      if (!consulta) return { error: "Falta la consulta." };
-      enviar({ t: "estado", texto: `Buscando en los datos: «${consulta}»` });
-      let emb: string | null = null;
+  // Modelos que razonan, del mejor al peor; si uno no está disponible (o sin cuota) se pasa al siguiente.
+  const candidatos = await modelosRazonamiento(key);
+  let modelo = "";
+  async function pensar(cuerpo: Record<string, unknown>, maxMs: number, puedeCambiar: boolean): Promise<{ r: Respuesta; usado: string }> {
+    let i = Math.max(0, candidatos.indexOf(modelo));
+    for (;;) {
+      const m = candidatos[i];
       try {
-        emb = vectorSql((await embeber(key, [consulta], "RETRIEVAL_QUERY"))[0]);
-      } catch {}
-      const { data, error } = await db!.rpc("gcd_buscar_hibrido", { consulta, emb, limite: 10 });
-      if (error) return { error: error.message };
-      const filas = (data ?? []) as { documento_id: string; documento: string; orden: number; titulo: string; contenido: string }[];
-      if (!filas.length) return { resultados: [], nota: "Sin resultados. Pruebe con otras palabras, sinónimos o una pregunta más general." };
-      return { resultados: registrarFragmentos(filas) };
+        return { r: await generarGemini(key, cuerpo, Math.max(15_000, Math.min(maxMs, restante() - 10_000)), m, 2), usado: m };
+      } catch (e) {
+        if (!(e instanceof ModeloNoDisponible) || !puedeCambiar || i + 1 >= candidatos.length) throw e;
+        console.warn("gcd modelo no disponible, se prueba el siguiente", e.message);
+        i++;
+      }
     }
-    if (nombre === "leer_contexto") {
-      const ref = fragPorMarca.get(String(args.marca ?? ""));
-      if (!ref) return { error: "Esa marca no existe. Use una marca D… que haya devuelto buscar_datos." };
-      const k = Math.min(3, Math.max(1, Number(args.cuantos) || 1));
-      enviar({ t: "estado", texto: "Leyendo el contexto del documento…" });
-      const { data } = await db!.from("gcd_fragmentos").select("documento_id,orden,titulo,contenido").eq("documento_id", ref.documento_id).gte("orden", ref.orden - k).lte("orden", ref.orden + k).order("orden");
-      const nombreDoc = String(docsListos.get(ref.documento_id)?.nombre ?? "");
-      return { fragmentos: registrarFragmentos((data ?? []).map((f) => ({ ...f, documento: nombreDoc })) as never) };
-    }
-    if (nombre === "consultar_tabla") {
-      const marca = String(args.tabla ?? "");
-      const t = marcaTabla.get(marca);
-      if (!t) return { error: "Esa tabla no existe. Use una marca T… de la lista TABLAS." };
-      const operacion = String(args.operacion ?? "filas");
-      enviar({ t: "estado", texto: `Calculando sobre la tabla «${t.hoja}»…` });
-      const filtros = Array.isArray(args.filtros) ? args.filtros : [];
-      const { data, error } = await db!.rpc("gcd_consultar", { tabla: t.id, filtros, agrupar: args.agrupar_por ?? null, operacion, columna: args.columna ?? null, limite: Number(args.limite) || 50 });
-      if (error) return { error: error.message };
-      const n = (nT.get(marca) ?? 0) + 1;
-      nT.set(marca, n);
-      const id = `${marca}-${n}`;
-      const descripcion = [
-        operacion === "filas" ? "Filas" : `${operacion}${args.columna ? ` de «${args.columna}»` : ""}`,
-        args.agrupar_por ? `por «${args.agrupar_por}»` : "",
-        filtros.length ? `donde ${(filtros as { columna: string; op: string; valor: string }[]).map((f) => `${f.columna} ${f.op} ${f.valor}`).join(" y ")}` : "",
-      ].filter(Boolean).join(" ");
-      const nombreDoc = String(docsListos.get(String(t.documento_id))?.nombre ?? "");
-      reg.set(id, { tipo: "tabla", titulo: `${nombreDoc} · hoja «${t.hoja}»`, documento: nombreDoc, cita: `${descripcion}: ${JSON.stringify(data).slice(0, 1200)}` });
-      return { marca: id, consulta: descripcion, resultado: data };
-    }
-    if (nombre === "buscar_fuentes_oficiales") {
-      const consulta = String(args.consulta ?? "").trim().slice(0, 400);
-      if (!consulta) return { error: "Falta la consulta." };
-      enviar({ t: "estado", texto: `Consultando fuentes oficiales: «${consulta}»` });
-      const r = await generarGemini(key, {
-        systemInstruction: { parts: [{ text: "Investigue usando SOLO fuentes oficiales: entidades del Estado colombiano (dominios .gov.co: DANE, ICA, MinAgricultura, UPRA, Agronet, IDEAM, Congreso, Función Pública), Banco de la República, FEDEGÁN, y organismos internacionales (FAO, OMSA/WOAH, OMS, Banco Mundial, CEPAL). Ignore prensa, blogs y redes sociales. Responda en español con los datos concretos encontrados (cifras, fechas, normas), indicando de qué entidad sale cada uno. Si no encuentra datos oficiales, dígalo." }] },
-        contents: [{ role: "user", parts: [{ text: consulta }] }],
-        tools: [{ googleSearch: {} }],
-      });
-      const cand = r.candidates?.[0];
-      const chunks = cand?.groundingMetadata?.groundingChunks ?? [];
-      const apoyos = cand?.groundingMetadata?.groundingSupports ?? [];
-      const fuentes = chunks.map((c, i) => {
-        const titulo = c.web?.title ?? c.web?.uri ?? "Fuente web";
-        const cita = apoyos.filter((s) => s.groundingChunkIndices?.includes(i)).map((s) => s.segment?.text ?? "").filter(Boolean).join(" … ").slice(0, 800);
-        const id = `W${++nW}`;
-        const oficial = OFICIAL.test(titulo.replace(/^www\./, ""));
-        reg.set(id, { tipo: "web", titulo, url: c.web?.uri, cita: cita || "(sin extracto)" });
-        return { marca: id, sitio: titulo, oficial, extracto: cita };
-      });
-      return { resumen: textoDe(r), fuentes, nota: "Cite solo con marcas W… de sitios oficiales (oficial: true). Si un dato solo aparece en sitios no oficiales, no lo use." };
-    }
-    return { error: `Herramienta desconocida: ${nombre}` };
   }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(ctrl) {
       const enc = new TextEncoder();
       const enviar = (e: Evento) => ctrl.enqueue(enc.encode(JSON.stringify(e) + "\n"));
-      enviar({ t: "conv", id: convId, titulo });
-      enviar({ t: "estado", texto: "Analizando el comentario…" });
-      try {
-        let bruto = "";
-        for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
-          const r = await generarGemini(key, {
-            systemInstruction: { parts: [{ text: sistema }] },
-            contents: contenidos,
-            tools: HERRAMIENTAS,
-            toolConfig: { functionCallingConfig: { mode: vuelta === MAX_VUELTAS - 1 ? "NONE" : "AUTO" } },
-            generationConfig: { temperature: 0.2, maxOutputTokens: 16384 },
+
+      async function ejecutar(nombre: string, args: Record<string, unknown>): Promise<unknown> {
+        if (nombre === "buscar_datos") {
+          const consulta = String(args.consulta ?? "").trim().slice(0, 300);
+          if (!consulta) return { error: "Falta la consulta." };
+          enviar({ t: "estado", texto: `Buscando en los datos: «${consulta}»` });
+          let emb: string | null = null;
+          try {
+            emb = vectorSql((await embeber(key, [consulta], "RETRIEVAL_QUERY"))[0]);
+          } catch {}
+          const { data, error } = await db!.rpc("gcd_buscar_hibrido", { consulta, emb, limite: 10 });
+          if (error) return { error: error.message };
+          const filas = (data ?? []) as { documento_id: string; documento: string; orden: number; titulo: string; contenido: string }[];
+          if (!filas.length) return { resultados: [], nota: "Sin resultados. Pruebe con otras palabras, sinónimos o una pregunta más general." };
+          return { resultados: registrarFragmentos(filas) };
+        }
+        if (nombre === "leer_contexto") {
+          const ref = fragPorMarca.get(String(args.marca ?? ""));
+          if (!ref) return { error: "Esa marca no existe. Use una marca D… que haya devuelto buscar_datos." };
+          const k = Math.min(3, Math.max(1, Number(args.cuantos) || 1));
+          enviar({ t: "estado", texto: "Leyendo el contexto del documento…" });
+          const { data } = await db!.from("gcd_fragmentos").select("documento_id,orden,titulo,contenido").eq("documento_id", ref.documento_id).gte("orden", ref.orden - k).lte("orden", ref.orden + k).order("orden");
+          const nombreDoc = String(docsListos.get(ref.documento_id)?.nombre ?? "");
+          return { fragmentos: registrarFragmentos((data ?? []).map((f) => ({ ...f, documento: nombreDoc })) as never) };
+        }
+        if (nombre === "consultar_tabla") {
+          const marca = String(args.tabla ?? "");
+          const t = marcaTabla.get(marca);
+          if (!t) return { error: "Esa tabla no existe. Use una marca T… de la lista TABLAS." };
+          const operacion = String(args.operacion ?? "filas");
+          enviar({ t: "estado", texto: `Calculando sobre la tabla «${t.hoja}»…` });
+          const filtros = Array.isArray(args.filtros) ? args.filtros : [];
+          const { data, error } = await db!.rpc("gcd_consultar", { tabla: t.id, filtros, agrupar: args.agrupar_por ?? null, operacion, columna: args.columna ?? null, limite: Number(args.limite) || 50 });
+          if (error) return { error: error.message };
+          const n = (nT.get(marca) ?? 0) + 1;
+          nT.set(marca, n);
+          const id = `${marca}-${n}`;
+          const descripcion = [
+            operacion === "filas" ? "Filas" : `${operacion}${args.columna ? ` de «${args.columna}»` : ""}`,
+            args.agrupar_por ? `por «${args.agrupar_por}»` : "",
+            filtros.length ? `donde ${(filtros as { columna: string; op: string; valor: string }[]).map((f) => `${f.columna} ${f.op} ${f.valor}`).join(" y ")}` : "",
+          ].filter(Boolean).join(" ");
+          const nombreDoc = String(docsListos.get(String(t.documento_id))?.nombre ?? "");
+          const resultado = JSON.stringify(data);
+          registrar(id, { tipo: "tabla", titulo: `${nombreDoc} · hoja «${t.hoja}»`, documento: nombreDoc, cita: `${descripcion}: ${resultado.slice(0, 1200)}` }, `${descripcion}: ${resultado}`);
+          return { marca: id, consulta: descripcion, resultado: data };
+        }
+        if (nombre === "buscar_fuentes_oficiales") {
+          const consulta = String(args.consulta ?? "").trim().slice(0, 400);
+          if (!consulta) return { error: "Falta la consulta." };
+          enviar({ t: "estado", texto: `Consultando fuentes oficiales: «${consulta}»` });
+          const r = await generarGemini(
+            key,
+            {
+              systemInstruction: { parts: [{ text: "Investigue usando SOLO fuentes oficiales: entidades del Estado colombiano (dominios .gov.co: DANE, ICA, MinAgricultura, UPRA, Agronet, IDEAM, Centro Nacional de Memoria Histórica, Congreso, Función Pública), Banco de la República, FEDEGÁN, y organismos internacionales (FAO, OMSA/WOAH, OMS, Banco Mundial, CEPAL). Ignore prensa, blogs y redes sociales. Responda en español con los datos concretos encontrados (cifras con su unidad y año, fechas, normas), indicando de qué entidad sale cada uno. Si no encuentra datos oficiales, dígalo." }] },
+              contents: [{ role: "user", parts: [{ text: consulta }] }],
+              tools: [{ googleSearch: {} }],
+            },
+            Math.max(15_000, Math.min(45_000, restante() - 60_000)),
+            MODELO_GCD,
+            2,
+          );
+          const resumen = textoDe(r);
+          const cand = r.candidates?.[0];
+          const chunks = cand?.groundingMetadata?.groundingChunks ?? [];
+          const apoyos = cand?.groundingMetadata?.groundingSupports ?? [];
+          const fuentes = chunks.map((c, i) => {
+            const sitio = c.web?.title ?? c.web?.uri ?? "Fuente web";
+            const cita = apoyos.filter((s) => s.groundingChunkIndices?.includes(i)).map((s) => s.segment?.text ?? "").filter(Boolean).join(" … ").slice(0, 800);
+            const id = `W${++nW}`;
+            const oficial = OFICIAL.test(sitio.replace(/^www\./, ""));
+            registrar(id, { tipo: "web", titulo: sitio, url: c.web?.uri, cita: cita || "(sin extracto)" }, `${cita}\n${resumen}`);
+            return { marca: id, sitio, oficial, extracto: cita };
           });
-          if (r.promptFeedback?.blockReason) throw new Error("El comentario fue bloqueado por el filtro de seguridad del modelo. Reformúlelo.");
-          const contenido = r.candidates?.[0]?.content;
-          if (!contenido?.parts?.length) throw new Error("El modelo no devolvió respuesta. Intente de nuevo.");
-          contenidos.push({ role: "model", parts: contenido.parts });
-          const llamadas = contenido.parts.filter((p) => p.functionCall);
+          return { resumen, fuentes, nota: "Use solo marcas W… de sitios oficiales (oficial: true). Si un dato solo aparece en sitios no oficiales, no lo use." };
+        }
+        return { error: `Herramienta desconocida: ${nombre}` };
+      }
+
+      enviar({ t: "conv", id: convId, titulo });
+      enviar({ t: "estado", texto: "Razonando sobre el comentario…" });
+      try {
+        // ── 1. Analizar e investigar ───────────────────────────────────────────────────────────────────────────────
+        const sistemaAnalista = `${ANALISTA}\n\nDOCUMENTOS CARGADOS\n${listaDocs}\n\nTABLAS (para consultar_tabla)\n${listaTablas}\n\nFecha de hoy: ${new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" })}.`;
+        const entrada = [
+          `RED donde se va a publicar: ${red.nombre}${red.limite ? ` (máximo ${red.limite} caracteres)` : ""}.`,
+          historia ? `CONVERSACIÓN ANTERIOR\n${historia}` : "",
+          anteriores.length ? `RESPUESTAS ANTERIORES (con sus marcas)\n${anteriores.join("\n")}` : "",
+          `MENSAJE NUEVO\n«${texto}»`,
+          puntosEquipo.length ? `ACLARACIONES DEL EQUIPO (ciertas; inclúyalas)\n${puntosEquipo.map((p, i) => `[E${i + 1}] ${p}`).join("\n")}` : "",
+          hechosFijos.length ? `HECHOS CONFIRMADOS POR FEDEGÁN (ciertos; úselos si vienen al caso)\n${hechosFijos.map((p, i) => `[F${i + 1}] ${p}`).join("\n")}` : "",
+        ].filter(Boolean).join("\n\n");
+        const contenidos: Contenido[] = [{ role: "user", parts: [{ text: entrada }] }];
+        let salida = "";
+        let herramientas = 0;
+        let empujado = false;
+        let vacias = 0;
+        for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+          const cerrar = vuelta === MAX_VUELTAS - 1 || restante() < 150_000;
+          const { r, usado } = await pensar(
+            { systemInstruction: { parts: [{ text: sistemaAnalista }] }, contents: contenidos, tools: HERRAMIENTAS, toolConfig: { functionCallingConfig: { mode: cerrar ? "NONE" : "AUTO" } }, generationConfig: { maxOutputTokens: 32768 } },
+            100_000,
+            !modelo,
+          );
+          if (!modelo) {
+            modelo = usado;
+            console.info("gcd razona con", modelo);
+          }
+          if (r.promptFeedback?.blockReason) throw new Error("El filtro de seguridad de Gemini bloqueó este comentario. Pruebe quitando los insultos más fuertes.");
+          const partes = r.candidates?.[0]?.content?.parts ?? [];
+          if (!partes.length) {
+            if (++vacias > 1 || cerrar) break;
+            continue;
+          }
+          contenidos.push({ role: "model", parts: partes });
+          const llamadas = partes.filter((p) => p.functionCall);
           if (!llamadas.length) {
-            bruto = textoDe(r);
+            salida = textoDe(r);
+            // Sin haber buscado nada, la respuesta quedaría sin cifras: se le pide investigar una vez antes de cerrar.
+            if (!herramientas && !empujado && !cerrar && !/<tipo>\s*ajuste/i.test(salida)) {
+              empujado = true;
+              contenidos.push({ role: "user", parts: [{ text: "Antes de cerrar, busque cifras que respalden la respuesta (buscar_datos y buscar_fuentes_oficiales) y luego entregue el formato final." }] });
+              continue;
+            }
             break;
           }
-          const respuestas: ParteGemini[] = [];
-          for (const p of llamadas) {
-            const fc = p.functionCall!;
-            let res: unknown;
-            try {
-              res = await ejecutar(fc.name, fc.args ?? {}, enviar);
-            } catch (e) {
-              res = { error: e instanceof Error ? e.message : "Error al ejecutar la herramienta." };
-            }
-            respuestas.push({ functionResponse: { name: fc.name, response: { resultado: res }, ...(fc.id ? { id: fc.id } : {}) } });
-          }
+          herramientas += llamadas.length;
+          const respuestas = await Promise.all(
+            llamadas.map(async (p): Promise<ParteGemini> => {
+              const fc = p.functionCall!;
+              let res: unknown;
+              try {
+                res = await ejecutar(fc.name, fc.args ?? {});
+              } catch (e) {
+                res = { error: e instanceof Error ? e.message : "Error al ejecutar la herramienta." };
+              }
+              return { functionResponse: { name: fc.name, response: { resultado: res }, ...(fc.id ? { id: fc.id } : {}) } };
+            }),
+          );
           contenidos.push({ role: "user", parts: respuestas });
         }
-        if (!bruto) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
 
-        let armado = armarCitas(bruto, reg);
-        let actual = bruto;
-        // Segunda pasada de estilo: la reescribe como la escribiría una persona en esa red, sin tocar los hechos ni las marcas.
-        enviar({ t: "estado", texto: "Dándole voz humana…" });
-        for (let intento = 0; intento < 3; intento++) {
+        const tipo = (salida.match(/<tipo>\s*(comentario|ajuste|pregunta)/i)?.[1]?.toLowerCase() ?? "comentario") as Tipo;
+        const analisis = limpiarSalida(salida.match(/<an[aá]lisis>([\s\S]*?)<\/an[aá]lisis>/i)?.[1] ?? "").slice(0, 1500);
+        const bloque = salida.match(/<hechos>([\s\S]*?)(?:<\/hechos>|$)/i)?.[1] ?? salida;
+        const marcasDe = (l: string) => [...l.matchAll(MARCA)].flatMap((m) => m[1].split(/\s*,\s*/));
+        let hechos = bloque.split(/\n+/).map((l) => l.replace(/^[\s\-•*]+/, "").trim()).filter((l) => marcasDe(l).some((id) => reg.has(id)));
+        // Si no entregó el formato, se usan los resultados que sí encontró.
+        if (!hechos.length && !salida)
+          hechos = [...reg].filter(([id]) => /^[DTW]/.test(id)).slice(0, 6).map(([id, r]) => `[${id}] ${r.cita.slice(0, 300)}`);
+        for (const id of puntosEquipo.map((_, i) => `E${i + 1}`)) if (!hechos.some((h) => h.includes(`[${id}]`))) hechos.push(`[${id}] ${reg.get(id)!.cita}`);
+        if (tipo === "ajuste") for (const id of marcasAnteriores) if (!hechos.some((h) => h.includes(`[${id}]`))) hechos.push(`[${id}] ${reg.get(id)!.cita.slice(0, 300)}`);
+
+        if (!hechos.length) {
+          const aviso = "No encontré datos verificables para responder esto sin inventar. Cargue documentos sobre el tema en el panel, o escriba sus aclaraciones con el bombillo, y lo intento de nuevo.";
+          const citas: Citas = { fuentes: [], partes: [{ texto: aviso, refs: [] }], analisis, modelo, avisos: ["No se encontraron datos verificables."] };
+          await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "asistente", texto: aviso, red: red.id, citas });
+          enviar({ t: "fin", texto: aviso, citas });
+          return;
+        }
+
+        // ── 2 y 3. Redactar las respuestas posibles y revisar cada una ────────────────────────────────────────────
+        const enfoques = tipo === "pregunta" ? [ENFOQUE_PREGUNTA] : ENFOQUES;
+        enviar({ t: "estado", texto: enfoques.length > 1 ? "Escribiendo tres respuestas posibles…" : "Escribiendo la respuesta…" });
+        const todas = [...textoVerif.values()].join("\n");
+        const evaluar = (raw: string, e: Enfoque): Version => {
+          const armado = armarCitas(raw, reg);
+          const problemas = revisar(armado, {
+            limite: red.limite,
+            comentario: e.id === "preguntas",
+            textoDe: (n) => textoVerif.get(armado.ids[n - 1]) ?? armado.citas.fuentes[n - 1]?.cita ?? "",
+            todas,
+            desconocidas: marcasDesconocidas(raw, (id) => reg.has(id)),
+            habiaHechos: true,
+          });
+          return { raw, armado, problemas };
+        };
+        const base = (e: Enfoque) =>
+          [
+            `RED: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}`,
+            `ENFOQUE DE ESTA VERSIÓN — ${e.titulo}: ${e.guia}`,
+            anteriores.length && tipo === "ajuste" ? `RESPUESTAS ANTERIORES (con sus marcas)\n${anteriores.join("\n")}` : "",
+            historia && tipo === "ajuste" ? `CONVERSACIÓN ANTERIOR\n${historia}` : "",
+            `MENSAJE (${tipo})\n«${texto}»`,
+            analisis ? `ANÁLISIS\n${analisis}` : "",
+            `HECHOS VERIFICADOS (use solo estos)\n${hechos.join("\n")}`,
+          ].filter(Boolean).join("\n\n");
+
+        async function redactar(e: Enfoque): Promise<{ enfoque: Enfoque; mejor: Version } | null> {
+          const versiones: Version[] = [];
           try {
-            const humano = await generarGemini(key, {
-              systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
-              contents: [{ role: "user", parts: [{ text: `Red: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}\n\nComentario al que se responde:\n<comentario>\n${texto}\n</comentario>\n\nBorrador con los datos (cada marca respalda la frase que la precede):\n<borrador>\n${bruto}\n</borrador>` }] }],
-              generationConfig: { temperature: intento ? 0.9 : 0.7, maxOutputTokens: 16384 },
-            });
-            const t = textoDe(humano);
-            const reescrito = t ? armarCitas(t, reg) : null;
-            // Solo se acepta si conserva citas cuando el borrador las tenía (ningún dato puede quedar sin respaldo).
-            const periodistico = /^(seg[uú]n|de acuerdo|por un lado|existen)|por otro lado|distintas posturas|se registra|seg[uú]n (fedeg[aá]n|el congreso|registros)/i.test(reescrito?.texto ?? "");
-            if (reescrito?.texto && !periodistico && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
-              armado = reescrito;
-              actual = t;
+            const { r } = await pensar({ systemInstruction: { parts: [{ text: REDACTOR }] }, contents: [{ role: "user", parts: [{ text: base(e) }] }], generationConfig: { maxOutputTokens: 16384 } }, 90_000, true);
+            const raw = limpiarSalida(textoDe(r));
+            if (!raw) return null;
+            versiones.push(evaluar(raw, e));
+          } catch (err) {
+            console.error("gcd redactar", e.id, err);
+            return null;
+          }
+          // Lo que no pasó la revisión vuelve al modelo con la lista exacta de problemas (hasta dos veces).
+          for (let i = 0; i < 2 && versiones[versiones.length - 1].problemas.length && restante() > 50_000; i++) {
+            const actual = versiones[versiones.length - 1];
+            try {
+              const { r } = await pensar(
+                {
+                  systemInstruction: { parts: [{ text: REDACTOR }] },
+                  contents: [{ role: "user", parts: [{ text: `${base(e)}\n\nSU VERSIÓN ANTERIOR\n${actual.raw}\n\nCORRIJA ESTO\n${actual.problemas.map((p) => `- ${p.texto}`).join("\n")}\n\nEntregue solo la versión corregida, con sus marcas.` }] }],
+                  generationConfig: { maxOutputTokens: 16384 },
+                },
+                60_000,
+                true,
+              );
+              const raw = limpiarSalida(textoDe(r));
+              if (!raw) break;
+              versiones.push(evaluar(raw, e));
+            } catch (err) {
+              console.error("gcd corregir", e.id, err);
               break;
             }
-            console.warn("gcd voz humana sin resultado útil", { intento, largo: t.length, fuentes: reescrito?.citas.fuentes.length ?? 0 });
-          } catch (e) {
-            console.error("gcd voz humana", e);
           }
+          const mejor = versiones.reduce((a, b) => (puntaje(b.problemas) < puntaje(a.problemas) ? b : a));
+          if (mejor.problemas.length) console.warn("gcd quedan problemas", e.id, mejor.problemas.map((p) => p.clave));
+          return { enfoque: e, mejor };
         }
-        // Si aún se pasa del límite de la red, se acorta conservando la voz y las marcas.
-        // Si aún se pasa del límite de la red, se acorta (hasta dos intentos) conservando la voz y las marcas.
-        for (let intento = 0; red.limite && armado.texto.length > red.limite && intento < 2; intento++) {
-          enviar({ t: "estado", texto: `Ajustando a ${red.limite} caracteres…` });
-          try {
-            const meta = Math.round(red.limite * (intento ? 0.75 : 0.9));
-            const corto = await generarGemini(key, {
-              systemInstruction: { parts: [{ text: `${VOZ_HUMANA}\n\nAdemás: acorte el texto quitando lo menos importante hasta que quepa. Es obligatorio respetar el límite.` }] },
-              contents: [{ role: "user", parts: [{ text: `El texto tiene ${armado.texto.length} caracteres y debe quedar en máximo ${meta} (sin contar las marcas). ${red.guia}\n\n<borrador>\n${actual}\n</borrador>` }] }],
-              generationConfig: { temperature: 0.4, maxOutputTokens: 16384 },
-            });
-            const t = textoDe(corto);
-            if (t) {
-              armado = armarCitas(t, reg);
-              actual = t;
-            }
-          } catch (e) {
-            console.error("gcd acortar", e);
-          }
-        }
-        if (red.limite && armado.texto.length > red.limite) armado = recortar(armado, red.limite);
-        const { texto: respuesta, citas } = armado;
-        if (!respuesta) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
-        await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "asistente", texto: respuesta, red: red.id, citas });
+
+        const listas = (await Promise.all(enfoques.map(redactar))).filter((x): x is { enfoque: Enfoque; mejor: Version } => !!x);
+        if (!listas.length) throw new Error("No se pudo redactar la respuesta. Intente de nuevo.");
+        enviar({ t: "estado", texto: "Revisando cifras y tono…" });
+        const opciones: Opcion[] = listas.map(({ enfoque, mejor }) => {
+          let final = mejor.armado;
+          if (red.limite && final.texto.length > red.limite) final = recortar(final, red.limite);
+          const avisos = revisar(final, {
+            limite: red.limite,
+            comentario: false,
+            // Al recortar, las fuentes conservan su número: ids[n - 1] sigue siendo la marca de la fuente n.
+            textoDe: (n) => textoVerif.get(final.ids[n - 1]) ?? final.citas.fuentes.find((f) => f.n === n)?.cita ?? "",
+            todas,
+            desconocidas: [],
+            habiaHechos: true,
+          })
+            .map((p) => p.aviso)
+            .filter(Boolean);
+          return { enfoque: enfoque.titulo, texto: final.texto, fuentes: final.citas.fuentes, partes: final.citas.partes, ...(avisos.length ? { avisos } : {}) };
+        });
+
+        const primera = opciones[0];
+        const citas: Citas = { fuentes: primera.fuentes, partes: primera.partes, analisis, modelo, ...(primera.avisos ? { avisos: primera.avisos } : {}), ...(opciones.length > 1 ? { opciones } : {}) };
+        await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "asistente", texto: primera.texto, red: red.id, citas });
         await db.from("gcd_conversaciones").update({ updated_at: new Date().toISOString() }).eq("id", convId);
-        enviar({ t: "fin", texto: respuesta, citas });
+        console.info("gcd listo", { modelo, tipo, hechos: hechos.length, opciones: opciones.length, segundos: Math.round((Date.now() - inicio) / 1000) });
+        enviar({ t: "fin", texto: primera.texto, citas });
       } catch (e) {
+        console.error("gcd chat", e);
         enviar({ t: "error", texto: e instanceof Error ? e.message : "Error inesperado." });
       } finally {
         ctrl.close();

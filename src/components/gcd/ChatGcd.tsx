@@ -5,7 +5,7 @@ import Image from "next/image";
 import { signOut } from "next-auth/react";
 import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, X } from "lucide-react";
 import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
-import { REDES, red as redDe, type Citas, type RedId } from "@/lib/gcd/redes";
+import { REDES, red as redDe, type Fuente, type Parte, type RedId } from "@/lib/gcd/redes";
 
 type Burbuja = Mensaje & { pendiente?: boolean; estado?: string; error?: string };
 
@@ -16,13 +16,13 @@ const fecha = (iso: string) => {
   return d.toDateString() === hoy.toDateString() ? hora(iso) : d.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
 };
 
-function Fuentes({ citas, abierta, onAbrir }: { citas: Citas; abierta: number | null; onAbrir: (n: number | null) => void }) {
-  if (!citas.fuentes.length) return <p className="mt-2 border-t border-black/5 pt-2 text-[0.72rem] text-[#a2271c]">Sin citas: revise la respuesta antes de publicarla.</p>;
+function Fuentes({ fuentes, abierta, onAbrir }: { fuentes: Fuente[]; abierta: number | null; onAbrir: (n: number | null) => void }) {
+  if (!fuentes.length) return <p className="mt-2 border-t border-black/5 pt-2 text-[0.72rem] text-[#a2271c]">Sin citas: revise la respuesta antes de publicarla.</p>;
   return (
     <div className="mt-2 border-t border-black/5 pt-2">
       <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-[#5d6e65]">Fuentes</p>
       <ol className="flex flex-col gap-1">
-        {citas.fuentes.map((f) => (
+        {fuentes.map((f) => (
           <li key={f.n}>
             <button type="button" onClick={() => onAbrir(abierta === f.n ? null : f.n)} className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[0.78rem] transition ${abierta === f.n ? "bg-[#e7f6ec]" : "hover:bg-black/[0.03]"}`}>
               <span className="mt-px flex h-4 min-w-4 items-center justify-center rounded-full bg-[#128c4a] px-1 text-[0.62rem] font-bold text-white">{f.n}</span>
@@ -47,56 +47,93 @@ function Fuentes({ citas, abierta, onAbrir }: { citas: Citas; abierta: number | 
   );
 }
 
-function BurbujaAsistente({ m }: { m: Burbuja }) {
+/** Una respuesta lista para publicar: texto con sus citas, lo que hay que revisar, fuentes, largo y botón para copiar. */
+function VistaRespuesta({ texto, fuentes, partes, avisos, red, titulo, numero }: { texto: string; fuentes: Fuente[]; partes: Parte[]; avisos?: string[]; red: string | null; titulo?: string; numero?: number }) {
   const [abierta, setAbierta] = useState<number | null>(null);
   const [copiado, setCopiado] = useState(false);
-  const r = redDe(m.red);
-  const largo = m.texto.length;
-  const pasa = r.limite !== null && largo > r.limite;
+  const r = redDe(red);
+  const pasa = r.limite !== null && texto.length > r.limite;
   const copiar = async () => {
     try {
-      await navigator.clipboard.writeText(m.texto);
+      await navigator.clipboard.writeText(texto);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1500);
     } catch {}
   };
   return (
+    <div>
+      {titulo && (
+        <p className="mb-1 flex items-center gap-2 text-[0.7rem] font-bold uppercase tracking-[0.1em] text-[#128c4a]">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#128c4a] text-[0.68rem] text-white">{numero}</span>
+          {titulo}
+        </p>
+      )}
+      <p className="whitespace-pre-wrap">
+        {partes.length
+          ? partes.map((p, i) => (
+              <span key={i}>
+                {p.texto}
+                {p.refs.map((n) => (
+                  <button key={n} type="button" onClick={() => setAbierta(abierta === n ? null : n)} className="mx-px align-super text-[0.62rem] font-bold text-[#128c4a] hover:underline" aria-label={`Ver fuente ${n}`}>[{n}]</button>
+                ))}
+              </span>
+            ))
+          : texto}
+      </p>
+      {avisos?.length ? (
+        <div className="mt-2 rounded-lg bg-[#fff4e0] px-2.5 py-1.5 text-[0.74rem] text-[#7a4a00]">
+          <p className="font-bold">Revise antes de publicar</p>
+          <ul className="mt-0.5 list-disc pl-4">
+            {avisos.map((a, i) => <li key={i}>{a}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      <Fuentes fuentes={fuentes} abierta={abierta} onAbrir={setAbierta} />
+      <div className="mt-1.5 flex items-center justify-end gap-3 text-[0.68rem] text-[#667781]">
+        <span className="rounded-full bg-[#f0f2f5] px-2 py-0.5 font-semibold">{r.corto}</span>
+        <span className={pasa ? "font-bold text-[#a2271c]" : ""}>{texto.length}{r.limite ? `/${r.limite}` : ""} car.</span>
+        <button type="button" onClick={copiar} className="inline-flex items-center gap-1 rounded-full bg-[#e7f6ec] px-2.5 py-1 font-semibold text-[#128c4a] hover:bg-[#d4f0dd]">
+          {copiado ? <Check size={13} /> : <Copy size={13} />} {copiado ? "Copiada" : "Copiar"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BurbujaAsistente({ m }: { m: Burbuja }) {
+  const ops = m.citas?.opciones;
+  return (
     <div className="flex justify-start">
-      <div className="relative max-w-[min(42rem,88%)] rounded-2xl rounded-tl-sm bg-white px-3.5 pb-2 pt-2.5 text-[0.95rem] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+      <div className="relative w-full max-w-[min(44rem,94%)] rounded-2xl rounded-tl-sm bg-white px-3.5 pb-2 pt-2.5 text-[0.95rem] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
         {m.error ? (
           <p className="text-[#a2271c]">{m.error}</p>
-        ) : m.pendiente && !m.texto ? (
+        ) : m.pendiente ? (
           <p className="flex items-center gap-2 text-[#5d6e65]">
             <span className="gcd-puntos" aria-hidden><i /><i /><i /></span>
-            {m.estado ?? "Analizando el comentario…"}
+            {m.estado ?? "Razonando sobre el comentario…"}
           </p>
         ) : (
           <>
-            <p className="whitespace-pre-wrap">
-              {m.citas?.partes.length && !m.pendiente
-                ? m.citas.partes.map((p, i) => (
-                    <span key={i}>
-                      {p.texto}
-                      {p.refs.map((n) => (
-                        <button key={n} type="button" onClick={() => setAbierta(abierta === n ? null : n)} className="mx-px align-super text-[0.62rem] font-bold text-[#128c4a] hover:underline" aria-label={`Ver fuente ${n}`}>[{n}]</button>
-                      ))}
-                    </span>
-                  ))
-                : m.texto}
-              {m.pendiente && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[#128c4a] align-middle" />}
-            </p>
-            {!m.pendiente && m.citas && <Fuentes citas={m.citas} abierta={abierta} onAbrir={setAbierta} />}
+            {ops?.length ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-[0.8rem] text-[#54656f]">{ops.length} respuestas posibles. Elija la que mejor le suene, revísela y cópiela.</p>
+                {ops.map((o, i) => (
+                  <div key={i} className="rounded-xl border border-black/[0.08] bg-[#fbfcfb] px-3 py-2.5">
+                    <VistaRespuesta numero={i + 1} titulo={o.enfoque} texto={o.texto} fuentes={o.fuentes} partes={o.partes} avisos={o.avisos} red={m.red} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <VistaRespuesta texto={m.texto} fuentes={m.citas?.fuentes ?? []} partes={m.citas?.partes ?? []} avisos={m.citas?.avisos} red={m.red} />
+            )}
+            {m.citas?.analisis && (
+              <details className="mt-2 rounded-lg bg-[#f3f6f4] px-2.5 py-1.5 text-[0.78rem] text-[#3b4a42]">
+                <summary className="cursor-pointer select-none font-semibold text-[#128c4a]">Cómo lo razonó</summary>
+                <p className="mt-1 whitespace-pre-wrap">{m.citas.analisis}</p>
+              </details>
+            )}
+            <p className="mt-1.5 text-right text-[0.66rem] text-[#8696a0]">{m.citas?.modelo ? `${m.citas.modelo} · ` : ""}{hora(m.created_at)}</p>
           </>
-        )}
-        {!m.pendiente && !m.error && (
-          <div className="mt-1.5 flex items-center justify-end gap-3 text-[0.68rem] text-[#667781]">
-            <span className="rounded-full bg-[#f0f2f5] px-2 py-0.5 font-semibold">{r.corto}</span>
-            <span className={pasa ? "font-bold text-[#a2271c]" : ""}>{largo}{r.limite ? `/${r.limite}` : ""} car.</span>
-            <button type="button" onClick={copiar} className="inline-flex items-center gap-1 font-semibold text-[#128c4a] hover:underline">
-              {copiado ? <Check size={13} /> : <Copy size={13} />} {copiado ? "Copiado" : "Copiar"}
-            </button>
-            <span>{hora(m.created_at)}</span>
-          </div>
         )}
       </div>
     </div>
@@ -175,8 +212,6 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
             setActual(e.id);
             setConvs((c) => [{ id: e.id, titulo: e.titulo, updated_at: new Date().toISOString() }, ...c.filter((x) => x.id !== e.id)]);
           } else if (e.t === "estado") tocar((b) => ({ ...b, estado: e.texto }));
-          else if (e.t === "delta") tocar((b) => ({ ...b, texto: b.texto + e.texto }));
-          else if (e.t === "reinicio") tocar((b) => ({ ...b, texto: "" }));
           else if (e.t === "fin") tocar((b) => ({ ...b, texto: e.texto, citas: e.citas, pendiente: false, created_at: new Date().toISOString() }));
           else if (e.t === "error") tocar((b) => ({ ...b, pendiente: false, error: e.texto }));
         }
@@ -239,7 +274,7 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#128c4a] text-sm font-bold text-white">IA</span>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{tituloActual}</p>
-            <p className="truncate text-xs text-[#667781]">Responde solo con los datos cargados y fuentes oficiales, con citas</p>
+            <p className="truncate text-xs text-[#667781]">Razona cada comentario y le propone tres respuestas con cifras verificadas</p>
           </div>
         </header>
 
@@ -247,7 +282,7 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
           <div className="mx-auto flex max-w-4xl flex-col gap-2">
             {msgs.length === 0 && (
               <div className="mx-auto mt-8 max-w-md rounded-xl bg-[#fff8c4] px-4 py-3 text-center text-[0.82rem] leading-relaxed text-[#54656f] shadow-sm">
-                Pegue aquí el comentario de la red social, elija dónde va a publicar la respuesta y envíe. La respuesta usa solo los documentos cargados y fuentes oficiales; cada dato lleva su cita.
+                Pegue aquí el comentario que quiere responder, elija la red donde va a publicar y envíe. Recibirá tres respuestas posibles, con cifras de los datos cargados y de fuentes oficiales, cada una con sus citas.
               </div>
             )}
             {msgs.map((m) =>
