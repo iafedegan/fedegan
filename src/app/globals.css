@@ -2749,3 +2749,4 @@ html[data-theme="esmeralda"]:has(.mx-hero) { background: #0a1c12; --bg: #0a1c12;
 .sw-rail { background: rgba(7, 27, 19, 0.92) !important; }
 .sw-rail .sw-sub { color: #ffd23f !important; font-weight: 700; text-shadow: none; }
 .sw-rail .sw-sub:hover, .sw-rail .sw-sub:focus-visible { color: #fff2b0 !important; }
+.sw-rail .sw-sub { font-size: 1rem !important; padding: 0.38rem 0; max-width: 26rem; }
