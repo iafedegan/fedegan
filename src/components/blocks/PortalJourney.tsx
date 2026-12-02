@@ -78,9 +78,8 @@ export async function getJourneyScenes(): Promise<JourneyScene[]> {
     tags: ["Cuota de fomento", "Planilla", "Biológico"],
     href: "/pagos",
     subs: [
-      { label: "Cuota de fomento", href: "/pagos/cuota" },
-      { label: "Planilla de recaudo", href: "/pagos/planilla" },
-      { label: "Biológico", href: "/pagos/biologico" },
+      { label: "Cuota de fomento · Carne o Leche", href: "/pagos/cuota" },
+      { label: "Recaudo biológico", href: "/pagos/biologico" },
     ],
     accent: "92,205,134",
     image: "/headers/ia-pagos.jpg",

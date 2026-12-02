@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Container } from "@/components/ui/Container";
 import { PagosEmbebido } from "@/components/pagos/PagosEmbebido";
 import { getPagosEmbebible } from "@/lib/pagos-embed-server";
-import { ley, pagosActual } from "@/content/pagos";
+import { ley } from "@/content/pagos";
 
 export const metadata: Metadata = { title: "Cuota de fomento: ingreso de recaudadores" };
 
@@ -15,9 +13,7 @@ const pasos = [
   { n: "3", t: "Pague por PSE", d: "Elija su banco y siga el proceso seguro." },
 ];
 
-export default async function CuotaPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
-  const { c } = await searchParams;
-  const concepto = c === "carne" ? "carne" : "leche";
+export default async function CuotaPage() {
   const embebible = await getPagosEmbebible();
   return (
     <>
@@ -32,23 +28,7 @@ export default async function CuotaPage({ searchParams }: { searchParams: Promis
       />
       <Container className="grid gap-8 py-8 sm:py-10 lg:grid-cols-2 lg:gap-14">
         <div className="flex flex-col gap-5">
-          <div role="tablist" aria-label="Concepto" className="inline-flex w-fit rounded-[0.25rem] border border-[var(--border-strong)] p-1">
-            {(["leche", "carne"] as const).map((k) => (
-              <Link
-                key={k}
-                role="tab"
-                aria-selected={concepto === k}
-                href={`/pagos/cuota?c=${k}`}
-                className={`rounded-[0.25rem] px-6 py-2 text-[0.78rem] font-bold uppercase tracking-[0.14em] transition-colors ${concepto === k ? "bg-[var(--fg-lime-500)] text-[#0a1a11]" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
-              >
-                {k}
-              </Link>
-            ))}
-          </div>
           <PagosEmbebido embebible={embebible} />
-          <Link href={`/pagos/planilla?c=${concepto}`} className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-[0.12em] text-[var(--fg-lime-400)] hover:text-[var(--text)]">
-            Ver la planilla de {concepto} <ArrowRight size={16} />
-          </Link>
         </div>
 
         <div className="flex flex-col gap-7">
@@ -71,9 +51,6 @@ export default async function CuotaPage({ searchParams }: { searchParams: Promis
               </li>
             ))}
           </ol>
-          <a href={pagosActual} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--fg-lime-400)]">
-            Sistema actual de pagos <ArrowUpRight size={14} />
-          </a>
         </div>
       </Container>
     </>
