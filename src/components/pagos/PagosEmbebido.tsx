@@ -38,23 +38,27 @@ export function PagosEmbebido({ embebible }: { embebible: boolean }) {
     );
   }
   return (
+    <div>
+      <h2 className="mb-5 text-center font-[var(--font-display)] text-2xl font-bold text-[var(--text)] sm:text-3xl">Bienvenido al sistema de pago en línea</h2>
     <div className={`${panel} border-t-2 border-t-[var(--fg-lime-500)] p-6 sm:p-8`}>
       <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--fg-lime-400)]">
         <LockKeyhole size={20} strokeWidth={1.6} />
       </span>
-      <h2 className="mt-4 font-[var(--font-display)] text-2xl font-bold text-[var(--text)] sm:text-3xl">Bienvenido al sistema de pago en línea</h2>
       <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
         Ingrese con su identificación de recaudador (NIT con dígito de verificación, sin guion ni espacio, o cédula) para diligenciar la planilla y pagar por PSE. En su primer ingreso, su clave es el mismo número de identificación.
       </p>
-      <BotonPse className="mt-6" />
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-5">
+      <BotonPse />
       <a
         href={pagosActual}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-4 inline-flex items-center justify-center gap-2 rounded-[0.25rem] bg-[var(--fg-lime-500)] px-6 py-3 text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#0a1a11] transition hover:brightness-110"
+        className="inline-flex items-center justify-center gap-2 rounded-[0.25rem] bg-[var(--fg-lime-500)] px-6 py-3 text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#0a1a11] transition hover:brightness-110"
       >
         Pagar con PSE <ArrowUpRight size={16} />
       </a>
+      </div>
+    </div>
     </div>
   );
 }
