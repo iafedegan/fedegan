@@ -54,6 +54,7 @@ Reglas de veracidad (no negociables)
 Siempre aclare
 - El objetivo de cada respuesta es ACLARAR: tome la idea equivocada o incompleta del comentario y muestre el contexto que le falta, con hechos.
 - Un recurso que funciona muy bien es una serie corta de preguntas que revelan lo que la persona no sabe: «¿Sabe usted que…? ¿Sabía que…?», cada una con un hecho respaldado. Úselo cuando el comentario acuse o generalice; no en todas las respuestas.
+- Los HECHOS CONFIRMADOS POR FEDEGÁN [F…] son verdad para el gremio: úselos primero cuando vengan al caso.
 - Si el equipo envía ACLARACIONES DEL EQUIPO, son hechos que FEDEGÁN conoce de primera mano: úselos como base de la respuesta, márquelos con su marca [E1], [E2]… y, si puede, refuércelos con datos de las herramientas. Corrija su redacción y ortografía; no copie errores.
 
 Cómo responder (voz)
@@ -88,7 +89,7 @@ Cómo suena una persona (no un bot)
 - Sin viñetas, sin títulos, sin saludo ni despedida, sin hashtags, sin emojis (salvo que el comentario los use), sin «Saludos».
 - No diga que es ganadero ni invente experiencias personales.
 - Siempre aclare: muestre lo que el comentario no tiene en cuenta. Si encaja, use preguntas del tipo «¿Sabe usted que…? ¿Sabía que…?» seguidas de hechos, con ritmo de conversación.
-- Las marcas [E1], [E2]… son aclaraciones del equipo: consérvelas igual que las demás.
+- Las marcas [E1]… (aclaraciones del equipo) y [F1]… (hechos confirmados por FEDEGÁN) se conservan igual que las demás.
 - Termine con una frase corta, serena y constructiva (diálogo, el bien del campo, trabajar juntos), nunca con un reproche.
 
 Entregue solo el texto final con sus marcas.`;
@@ -145,12 +146,12 @@ function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string;
   const fuentes: Fuente[] = [];
   const num = new Map<string, number>();
   const partes: Parte[] = [];
-  const re = /((?:\s*\[(?:[DTWE]\d+(?:-\d+)?)(?:\s*,\s*[DTWE]\d+(?:-\d+)?)*\])+)/g;
+  const re = /((?:\s*\[(?:[DTWEF]\d+(?:-\d+)?)(?:\s*,\s*[DTWEF]\d+(?:-\d+)?)*\])+)/g;
   let ultimo = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(bruto))) {
     const texto = bruto.slice(ultimo, m.index);
-    const ids = m[1].match(/[DTWE]\d+(?:-\d+)?/g) ?? [];
+    const ids = m[1].match(/[DTWEF]\d+(?:-\d+)?/g) ?? [];
     const refs: number[] = [];
     for (const id of ids) {
       const r = reg.get(id);
@@ -170,6 +171,26 @@ function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string;
   const limpias = partes.filter((p) => p.texto || p.refs.length);
   const texto = limpias.map((p) => p.texto).join("").replace(/[ \t]+([.,;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
   return { texto, citas: { fuentes, partes: limpias } };
+}
+
+/** Último recurso: corta en el final de frase más cercano al límite, conservando las citas de lo que queda. */
+function recortar(a: { texto: string; citas: Citas }, limite: number): { texto: string; citas: Citas } {
+  const partes: Parte[] = [];
+  let largo = 0;
+  for (const p of a.citas.partes) {
+    if (largo + p.texto.length <= limite) {
+      partes.push(p);
+      largo += p.texto.length;
+      continue;
+    }
+    const resto = p.texto.slice(0, Math.max(0, limite - largo));
+    const corte = Math.max(resto.lastIndexOf(". "), resto.lastIndexOf("? "), resto.lastIndexOf("! "));
+    if (corte > 0) partes.push({ texto: resto.slice(0, corte + 1), refs: [] });
+    break;
+  }
+  const usados = new Set(partes.flatMap((p) => p.refs));
+  const fuentes = a.citas.fuentes.filter((f) => usados.has(f.n));
+  return { texto: partes.map((p) => p.texto).join("").trim(), citas: { fuentes, partes } };
 }
 
 export async function POST(req: Request) {
@@ -206,10 +227,13 @@ export async function POST(req: Request) {
   await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "usuario", texto, red: red.id, aclaraciones: aclaraciones || null });
 
   // Lo que hay cargado: documentos y tablas (con sus columnas), para que el agente sepa qué consultar.
-  const [{ data: docs }, { data: tabs }] = await Promise.all([
+  const [{ data: docs }, { data: tabs }, { data: hechosFila }] = await Promise.all([
     db.from("gcd_documentos").select("id,nombre,descripcion").eq("estado", "listo").order("created_at", { ascending: false }).limit(200),
     db.from("gcd_tablas").select("id,documento_id,hoja,columnas,filas").limit(200),
+    db.from("site_settings").select("value").eq("key", "gcd_hechos").maybeSingle(),
   ]);
+  // Hechos fijos que FEDEGÁN confirma (panel › Documentos y datos): siempre disponibles, citables como [F1], [F2]…
+  const hechosFijos = String((hechosFila?.value as { texto?: string } | null)?.texto ?? "").split("\n").map((l) => l.trim().replace(/^[-•*\d.)\s]+/, "")).filter((l) => l.length > 3).slice(0, 80);
   const docsListos = new Map((docs ?? []).map((d) => [String(d.id), d]));
   const tablas = (tabs ?? []).filter((t) => docsListos.has(String(t.documento_id)));
   const marcaTabla = new Map<string, (typeof tablas)[number]>();
@@ -227,12 +251,13 @@ export async function POST(req: Request) {
   while (historia.length && historia[0].role !== "user") historia.shift();
   const contenidos: Contenido[] = [
     ...historia,
-    { role: "user", parts: [{ text: `Formato de respuesta: ${red.nombre}. ${red.guia}\n\n<comentario>\n${texto}\n</comentario>${puntosEquipo.length ? `\n\nACLARACIONES DEL EQUIPO (hechos que FEDEGÁN confirma; úselos y cítelos con su marca):\n${puntosEquipo.map((p, i) => `[E${i + 1}] ${p}`).join("\n")}` : ""}` }] },
+    { role: "user", parts: [{ text: `Formato de respuesta: ${red.nombre}. ${red.guia}\n\n<comentario>\n${texto}\n</comentario>${puntosEquipo.length ? `\n\nACLARACIONES DEL EQUIPO (hechos que FEDEGÁN confirma; úselos y cítelos con su marca):\n${puntosEquipo.map((p, i) => `[E${i + 1}] ${p}`).join("\n")}` : ""}${hechosFijos.length ? `\n\nHECHOS CONFIRMADOS POR FEDEGÁN (úselos cuando vengan al caso y cítelos con su marca):\n${hechosFijos.map((p, i) => `[F${i + 1}] ${p}`).join("\n")}` : ""}` }] },
   ];
   const sistema = `${SISTEMA}\n\nDOCUMENTOS CARGADOS\n${listaDocs}\n\nTABLAS (para consultar_tabla)\n${listaTablas}\n\nFecha de hoy: ${new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" })}.`;
 
   const reg = new Map<string, Registro>();
   puntosEquipo.forEach((p, i) => reg.set(`E${i + 1}`, { tipo: "equipo", titulo: "Aclaración del equipo", cita: p }));
+  hechosFijos.forEach((p, i) => reg.set(`F${i + 1}`, { tipo: "equipo", titulo: "Hecho confirmado por FEDEGÁN", cita: p }));
   const fragPorMarca = new Map<string, { documento_id: string; orden: number }>();
   let nD = 0;
   let nW = 0;
@@ -363,21 +388,25 @@ export async function POST(req: Request) {
         let actual = bruto;
         // Segunda pasada de estilo: la reescribe como la escribiría una persona en esa red, sin tocar los hechos ni las marcas.
         enviar({ t: "estado", texto: "Dándole voz humana…" });
-        try {
-          const humano = await generarGemini(key, {
-            systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
-            contents: [{ role: "user", parts: [{ text: `Red: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}\n\nComentario al que se responde:\n<comentario>\n${texto}\n</comentario>\n\nBorrador con los datos (cada marca respalda la frase que la precede):\n<borrador>\n${bruto}\n</borrador>` }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 16384 },
-          });
-          const t = textoDe(humano);
-          const reescrito = t ? armarCitas(t, reg) : null;
-          // Solo se acepta si conserva citas cuando el borrador las tenía (ningún dato puede quedar sin respaldo).
-          if (reescrito?.texto && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
-            armado = reescrito;
-            actual = t;
+        for (let intento = 0; intento < 2; intento++) {
+          try {
+            const humano = await generarGemini(key, {
+              systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
+              contents: [{ role: "user", parts: [{ text: `Red: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}\n\nComentario al que se responde:\n<comentario>\n${texto}\n</comentario>\n\nBorrador con los datos (cada marca respalda la frase que la precede):\n<borrador>\n${bruto}\n</borrador>` }] }],
+              generationConfig: { temperature: intento ? 0.9 : 0.7, maxOutputTokens: 16384 },
+            });
+            const t = textoDe(humano);
+            const reescrito = t ? armarCitas(t, reg) : null;
+            // Solo se acepta si conserva citas cuando el borrador las tenía (ningún dato puede quedar sin respaldo).
+            if (reescrito?.texto && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
+              armado = reescrito;
+              actual = t;
+              break;
+            }
+            console.warn("gcd voz humana sin resultado útil", { intento, largo: t.length, fuentes: reescrito?.citas.fuentes.length ?? 0 });
+          } catch (e) {
+            console.error("gcd voz humana", e);
           }
-        } catch (e) {
-          console.error("gcd voz humana", e);
         }
         // Si aún se pasa del límite de la red, se acorta conservando la voz y las marcas.
         // Si aún se pasa del límite de la red, se acorta (hasta dos intentos) conservando la voz y las marcas.
@@ -399,6 +428,7 @@ export async function POST(req: Request) {
             console.error("gcd acortar", e);
           }
         }
+        if (red.limite && armado.texto.length > red.limite) armado = recortar(armado, red.limite);
         const { texto: respuesta, citas } = armado;
         if (!respuesta) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
         await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "asistente", texto: respuesta, red: red.id, citas });

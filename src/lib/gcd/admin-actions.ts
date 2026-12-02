@@ -94,3 +94,14 @@ export async function borrarDocumentoGcd(id: string): Promise<R> {
   revalidatePath("/admin/gcd/documentos");
   return { ok: true };
 }
+
+/** Hechos y posiciones que FEDEGÁN confirma: el chat los usa siempre que apliquen (uno por línea). */
+export async function guardarHechosGcd(texto: string): Promise<R> {
+  const actor = await requireEditorActor();
+  const db = adminDb();
+  if (!db) return { ok: false, error: "Sin base de datos." };
+  const { error } = await db.from("site_settings").upsert({ key: "gcd_hechos", value: { texto: texto.trim().slice(0, 20000) }, updated_at: new Date().toISOString(), updated_by: actor });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin/gcd/documentos");
+  return { ok: true };
+}

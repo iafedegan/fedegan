@@ -21,7 +21,12 @@ export type Respuesta = {
   promptFeedback?: { blockReason?: string };
 };
 
+// Los comentarios que se responden traen insultos y temas de conflicto armado: con los filtros por defecto Gemini a veces
+// devuelve la respuesta vacía. Solo se bloquea lo de riesgo alto.
+const SEGURIDAD = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_DANGEROUS_CONTENT", "HARM_CATEGORY_SEXUALLY_EXPLICIT"].map((category) => ({ category, threshold: "BLOCK_ONLY_HIGH" }));
+
 export async function generarGemini(key: string, body: Record<string, unknown>, timeoutMs = 120_000, modelo = MODELO_GCD): Promise<Respuesta> {
+  body = { safetySettings: SEGURIDAD, ...body };
   let ultimo = "";
   for (let intento = 0; intento < 3; intento++) {
     const res = await fetch(`${BASE}/${modelo}:generateContent`, {
@@ -31,7 +36,12 @@ export async function generarGemini(key: string, body: Record<string, unknown>, 
       signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await res.json().catch(() => ({}));
-    if (res.ok) return data as Respuesta;
+    if (res.ok) {
+      const r = data as Respuesta;
+      const c = r.candidates?.[0];
+      if (!c?.content?.parts?.length) console.warn("gcd gemini vacío", { finishReason: c?.finishReason, bloqueo: r.promptFeedback?.blockReason });
+      return r;
+    }
     ultimo = String(data?.error?.message ?? `HTTP ${res.status}`).slice(0, 300);
     // Reintenta solo cuando el servicio está saturado o caído un momento.
     if (![429, 500, 502, 503, 504].includes(res.status)) break;
