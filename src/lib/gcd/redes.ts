@@ -14,6 +14,6 @@ export const REDES: { id: RedId; nombre: string; corto: string; limite: number |
 
 export const red = (id: string | null | undefined) => REDES.find((r) => r.id === id) ?? REDES[1];
 
-export type Fuente = { n: number; tipo: "dato" | "web"; titulo: string; cita: string; url?: string; documento?: string };
+export type Fuente = { n: number; tipo: "dato" | "tabla" | "web"; titulo: string; cita: string; url?: string; documento?: string };
 export type Parte = { texto: string; refs: number[] };
 export type Citas = { fuentes: Fuente[]; partes: Parte[] };

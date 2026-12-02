@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileUp, RefreshCw, Trash2 } from "lucide-react";
 import { borrarDocumentoGcd, prepararSubidaGcd } from "@/lib/gcd/admin-actions";
 
-export type DocumentoGcd = { id: string; nombre: string; tipo: string; tamano: number; descripcion: string | null; estado: string; error: string | null; fragmentos: number; caracteres: number; subido_por: string | null; created_at: string };
+export type DocumentoGcd = { id: string; nombre: string; tipo: string; tamano: number; descripcion: string | null; estado: string; error: string | null; fragmentos: number; caracteres: number; filas: number; semantica: boolean; subido_por: string | null; created_at: string };
 
 const ACEPTA = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pdf";
 const peso = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -26,8 +26,8 @@ export function GcdDocumentos({ documentos }: { documentos: DocumentoGcd[] }) {
 
   const procesar = async (id: string) => {
     const r = await fetch("/api/gcd/procesar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; fragmentos?: number };
-    return j.ok ? `Listo: ${j.fragmentos} fragmentos` : `Error: ${j.error ?? "no se pudo leer"}`;
+    const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; fragmentos?: number; filas?: number; semantica?: boolean };
+    return j.ok ? `Listo: ${j.fragmentos} fragmentos${j.filas ? ` · ${j.filas} filas` : ""}${j.semantica ? " · con búsqueda semántica" : ""}` : `Error: ${j.error ?? "no se pudo leer"}`;
   };
 
   const subir = async (archivos: FileList | null) => {
@@ -115,8 +115,14 @@ export function GcdDocumentos({ documentos }: { documentos: DocumentoGcd[] }) {
               return (
                 <tr key={d.id} className="border-b border-[#eceae0] last:border-0 align-top">
                   <td className="px-5 py-3"><p className="font-semibold">{d.nombre}</p>{d.descripcion && <p className="text-xs text-[#5d6e65]">{d.descripcion}</p>}<p className="text-xs text-[#8a978f]">{peso(d.tamano)}</p></td>
-                  <td className="px-5 py-3"><span className={`ad-pill ${cls}`}>{etq}</span>{d.error && <p className="mt-1 max-w-xs text-xs text-[#a2271c]">{d.error}</p>}</td>
-                  <td className="px-5 py-3 text-[#5d6e65]">{d.fragmentos ? `${d.fragmentos.toLocaleString("es-CO")} fragmentos · ${d.caracteres.toLocaleString("es-CO")} caracteres` : "—"}</td>
+                  <td className="px-5 py-3"><span className={`ad-pill ${cls}`}>{etq}</span>{d.error && <p className={`mt-1 max-w-xs text-xs ${d.estado === "error" ? "text-[#a2271c]" : "text-[#b26b00]"}`}>{d.error}</p>}</td>
+                  <td className="px-5 py-3 text-[#5d6e65]">{d.fragmentos ? (
+                    <>
+                      {d.fragmentos.toLocaleString("es-CO")} fragmentos · {d.caracteres.toLocaleString("es-CO")} caracteres
+                      {d.filas > 0 && <span className="block">{d.filas.toLocaleString("es-CO")} filas para cálculos exactos</span>}
+                      <span className={`block text-xs ${d.semantica ? "text-[#165a43]" : "text-[#b26b00]"}`}>{d.semantica ? "Búsqueda semántica + texto" : "Solo búsqueda por texto"}</span>
+                    </>
+                  ) : "—"}</td>
                   <td className="px-5 py-3 text-[#5d6e65]">{new Date(d.created_at).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })}<p className="text-xs text-[#8a978f]">{d.subido_por}</p></td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { signOut } from "next-auth/react";
-import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, LogOut, Plus, Search, SendHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2 } from "lucide-react";
 import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
 import { REDES, red as redDe, type Citas, type RedId } from "@/lib/gcd/redes";
 
@@ -28,12 +28,13 @@ function Fuentes({ citas, abierta, onAbrir }: { citas: Citas; abierta: number | 
               <span className="mt-px flex h-4 min-w-4 items-center justify-center rounded-full bg-[#128c4a] px-1 text-[0.62rem] font-bold text-white">{f.n}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 font-semibold text-[#17251e]">
-                  {f.tipo === "web" ? <ExternalLink size={12} className="shrink-0 text-[#1a73e8]" /> : <FileSpreadsheet size={12} className="shrink-0 text-[#128c4a]" />}
+                  {f.tipo === "web" ? <ExternalLink size={12} className="shrink-0 text-[#1a73e8]" /> : f.tipo === "tabla" ? <Sigma size={12} className="shrink-0 text-[#b26b00]" /> : /hoja|filas/.test(f.titulo) ? <FileSpreadsheet size={12} className="shrink-0 text-[#128c4a]" /> : <FileText size={12} className="shrink-0 text-[#128c4a]" />}
                   <span className="truncate">{f.titulo}</span>
                 </span>
                 {abierta === f.n && (
                   <span className="mt-1 block">
-                    <span className="block border-l-2 border-[#128c4a] pl-2 italic text-[#3b4a42]">«{f.cita}»</span>
+                    <span className="block max-h-48 overflow-y-auto whitespace-pre-wrap border-l-2 border-[#128c4a] pl-2 text-[0.74rem] italic text-[#3b4a42]">{f.tipo === "tabla" ? "Cálculo exacto sobre la tabla — " : ""}«{f.cita}»</span>
+                    {f.documento && f.tipo !== "web" && <span className="mt-1 block text-[0.7rem] text-[#667781]">Documento: {f.documento}</span>}
                     {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 break-all text-[#1a73e8] underline">{f.url}</a>}
                   </span>
                 )}

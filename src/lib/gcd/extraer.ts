@@ -1,11 +1,13 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { credencialIA } from "@/lib/ia";
+import { claveGemini, generarGemini, textoDe } from "./gemini";
 
 // Convierte cada archivo cargado en fragmentos de texto con un título que dice de dónde salen (hoja y filas, página,
 // sección). Esos fragmentos son lo que el chat busca y cita: la respuesta solo puede apoyarse en ellos.
 
 export type Fragmento = { titulo: string; contenido: string };
+/** Tabla completa (Excel, CSV o JSON de registros) para consultas exactas: sumas, promedios, filtros. */
+export type Tabla = { hoja: string; columnas: string[]; filas: Record<string, string | number | boolean>[] };
+export type Extraccion = { fragmentos: Fragmento[]; tablas: Tabla[] };
 
 export const TIPOS_ACEPTADOS = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pdf";
 const FILAS_POR_FRAGMENTO = 40;
@@ -18,6 +20,29 @@ const celda = (v: unknown) => {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   return String(v).replace(/\s+/g, " ").trim();
 };
+
+/** Tabla → filas como objetos {columna: valor}; los números quedan como número para poder sumarlos. */
+function tablaAObjetos(hoja: string, filas: unknown[][]): Tabla | null {
+  const limpias = filas.filter((f) => f.some((c) => celda(c) !== ""));
+  if (limpias.length < 2) return null;
+  const vistos = new Map<string, number>();
+  const columnas = limpias[0].map((c, i) => {
+    const base = celda(c) || `Columna ${i + 1}`;
+    const n = (vistos.get(base) ?? 0) + 1;
+    vistos.set(base, n);
+    return n > 1 ? `${base} (${n})` : base;
+  });
+  const out = limpias.slice(1).map((f) => {
+    const o: Record<string, string | number | boolean> = {};
+    columnas.forEach((c, k) => {
+      const v = f[k];
+      if (v === null || v === undefined || v === "") return;
+      o[c] = typeof v === "number" || typeof v === "boolean" ? v : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim();
+    });
+    return o;
+  });
+  return { hoja, columnas, filas: out };
+}
 
 /** Tabla → fragmentos de N filas; cada fila repite el nombre de la columna para que la búsqueda y la cita se entiendan solas. */
 function tablaAFragmentos(nombreHoja: string, filas: unknown[][]): Fragmento[] {
@@ -36,6 +61,15 @@ function tablaAFragmentos(nombreHoja: string, filas: unknown[][]): Fragmento[] {
   }
   if (!datos.length) out.push({ titulo: nombreHoja, contenido: `Columnas: ${encabezado.join(", ")}` });
   return out;
+}
+
+/** «3.100.000», «2,5», «1.234,56» → número; lo demás queda como texto. */
+function numeroCo(v: string): string | number {
+  const t = v.trim();
+  if (/^-?0\d/.test(t)) return v; // códigos con cero inicial (DANE, NIT) se quedan como texto
+  if (!/^-?\d{1,3}(\.\d{3})+(,\d+)?$|^-?\d+(,\d+)?$|^-?\d+\.\d+$/.test(t)) return v;
+  const n = /,/.test(t) || /^-?\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
+  return Number.isFinite(n) ? n : v;
 }
 
 function csvAFilas(texto: string, sep: string): string[][] {
@@ -87,44 +121,41 @@ function textoAFragmentos(nombre: string, texto: string): Fragmento[] {
   return out;
 }
 
-/** El PDF lo transcribe Claude una sola vez (texto fiel, con marcas de página); después se busca como cualquier texto. */
+/** El PDF lo transcribe Gemini una sola vez (texto fiel, con marcas de página); después se busca como cualquier texto. */
 async function pdfATexto(buf: Buffer): Promise<string> {
-  const { key } = await credencialIA("claude");
-  if (!key) throw new Error("Para leer PDF hace falta la clave de Claude en Configuración › Conexiones.");
-  const client = new Anthropic({ apiKey: key, maxRetries: 1 });
-  const stream = client.messages.stream({
-    model: "claude-opus-5-5",
-    max_tokens: 64000,
-    output_config: { effort: "low" },
-    system:
-      "Transcribe documentos de forma literal. No resumas, no corrijas, no agregues nada. Conserva cifras, tablas (una fila por línea, celdas separadas por « | ») y títulos. Antes del contenido de cada página escribe una línea sola «Página N».",
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "document", source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } },
-          { type: "text", text: "Transcribe todo el texto de este PDF." },
-        ],
-      },
-    ],
-  });
-  const msg = await stream.finalMessage();
-  if (msg.stop_reason === "refusal") throw new Error("El modelo no pudo transcribir este PDF.");
-  return msg.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  if (buf.length > 19 * 1024 * 1024) throw new Error("El PDF pasa de 19 MB: divídalo en partes más pequeñas.");
+  const key = await claveGemini();
+  const r = await generarGemini(
+    key,
+    {
+      systemInstruction: { parts: [{ text: "Transcribe documentos de forma literal. No resumas, no corrijas, no agregues nada. Conserva cifras, tablas (una fila por línea, celdas separadas por « | ») y títulos. Antes del contenido de cada página escribe una línea sola «Página N»." }] },
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType: "application/pdf", data: buf.toString("base64") } }, { text: "Transcribe todo el texto de este PDF." }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 65536 },
+    },
+    280_000,
+  );
+  const t = textoDe(r);
+  if (!t) throw new Error("No se pudo leer el texto del PDF.");
+  return t;
 }
 
-export async function extraerFragmentos(nombre: string, buf: Buffer): Promise<Fragmento[]> {
+export async function extraer(nombre: string, buf: Buffer): Promise<Extraccion> {
   const e = ext(nombre);
   if (e === "xlsx") {
     const { default: leer } = await import("read-excel-file/node");
     const hojas = await leer(buf);
-    return hojas.flatMap((h) => tablaAFragmentos(`${nombre} · hoja «${h.sheet}»`, h.data as unknown[][]));
+    return {
+      fragmentos: hojas.flatMap((h) => tablaAFragmentos(`${nombre} · hoja «${h.sheet}»`, h.data as unknown[][])),
+      tablas: hojas.map((h) => tablaAObjetos(h.sheet, h.data as unknown[][])).filter((t): t is Tabla => !!t),
+    };
   }
   if (e === "csv" || e === "tsv") {
     const texto = buf.toString("utf8").replace(/^﻿/, "");
     const primera = texto.split("\n")[0] ?? "";
     const sep = e === "tsv" ? "\t" : (primera.split(";").length > primera.split(",").length ? ";" : ",");
-    return tablaAFragmentos(nombre, csvAFilas(texto, sep));
+    const filas = csvAFilas(texto, sep).map((f) => f.map(numeroCo));
+    const t = tablaAObjetos(nombre, filas);
+    return { fragmentos: tablaAFragmentos(nombre, filas), tablas: t ? [t] : [] };
   }
   if (e === "json") {
     const texto = buf.toString("utf8");
@@ -132,19 +163,21 @@ export async function extraerFragmentos(nombre: string, buf: Buffer): Promise<Fr
       const datos = JSON.parse(texto);
       if (Array.isArray(datos) && datos.length && typeof datos[0] === "object" && datos[0] && !Array.isArray(datos[0])) {
         const cols = [...new Set(datos.flatMap((o: Record<string, unknown>) => Object.keys(o ?? {})))];
-        return tablaAFragmentos(nombre, [cols, ...datos.map((o: Record<string, unknown>) => cols.map((c) => (typeof o?.[c] === "object" ? JSON.stringify(o[c]) : o?.[c])))]);
+        const filas = [cols, ...datos.map((o: Record<string, unknown>) => cols.map((c) => (typeof o?.[c] === "object" && o?.[c] !== null ? JSON.stringify(o[c]) : o?.[c])))];
+        const t = tablaAObjetos(nombre, filas);
+        return { fragmentos: tablaAFragmentos(nombre, filas), tablas: t ? [t] : [] };
       }
-      return textoAFragmentos(nombre, JSON.stringify(datos, null, 1));
+      return { fragmentos: textoAFragmentos(nombre, JSON.stringify(datos, null, 1)), tablas: [] };
     } catch {
-      return textoAFragmentos(nombre, texto);
+      return { fragmentos: textoAFragmentos(nombre, texto), tablas: [] };
     }
   }
   if (e === "docx") {
     const mammoth = await import("mammoth");
     const { value } = await mammoth.extractRawText({ buffer: buf });
-    return textoAFragmentos(nombre, value);
+    return { fragmentos: textoAFragmentos(nombre, value), tablas: [] };
   }
-  if (e === "pdf") return textoAFragmentos(nombre, await pdfATexto(buf));
-  if (["txt", "md", "sql"].includes(e)) return textoAFragmentos(nombre, buf.toString("utf8"));
+  if (e === "pdf") return { fragmentos: textoAFragmentos(nombre, await pdfATexto(buf)), tablas: [] };
+  if (["txt", "md", "sql"].includes(e)) return { fragmentos: textoAFragmentos(nombre, buf.toString("utf8")), tablas: [] };
   throw new Error(`Formato .${e} no admitido. Use Excel (.xlsx), CSV, PDF, Word (.docx), JSON o texto. Una base de datos (.db) se exporta a CSV o Excel.`);
 }
