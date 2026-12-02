@@ -237,24 +237,27 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
   const correoCampo = base.campos.find((c) => c.tipo === "correo")?.id;
   const correo = correoCampo && typeof valores[correoCampo] === "string" ? (valores[correoCampo] as string).trim().toLowerCase() : "";
   const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo);
-  const [revisado, setRevisado] = useState("");
+  // Primera pregunta: ¿ya estaba llenando este formulario? Sí → solo el correo y se trae lo guardado; No → formulario normal.
+  const [ya, setYa] = useState<"" | "si" | "no">(preview ? "no" : "");
+  const [correoBusca, setCorreoBusca] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const [sinAvance, setSinAvance] = useState(false);
+  const retomar = async () => {
+    const e = correoBusca.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return;
+    setBuscando(true); setSinAvance(false);
+    const r = await recuperarAvance({ slug, email: e }).catch(() => null);
+    setBuscando(false);
+    if (r?.ok && r.valores && Object.keys(r.valores).length) {
+      setValores({ ...r.valores, ...(correoCampo ? { [correoCampo]: e } : {}) });
+      setYa("no");
+    } else setSinAvance(true);
+  };
   useEffect(() => {
-    if (preview || hecho || !cargado.current || !correoValido || revisado === correo) return;
-    const t = window.setTimeout(async () => {
-      const r = await recuperarAvance({ slug, email: correo }).catch(() => null);
-      if (r?.ok && r.valores && Object.keys(r.valores).length) {
-        // Solo se retoma si lo escrito hasta ahora es poco (nombre y correo): así nunca se pisa lo que alguien ya está llenando.
-        setValores((p) => (Object.keys(p).filter((k) => k !== correoCampo).length <= 2 ? { ...r.valores!, ...(correoCampo ? { [correoCampo]: correo } : {}) } : p));
-      }
-      setRevisado(correo);
-    }, 700);
-    return () => window.clearTimeout(t);
-  }, [correo, correoValido, revisado, slug, preview, hecho, correoCampo]);
-  useEffect(() => {
-    if (preview || hecho || !correoValido || revisado !== correo) return;
+    if (preview || hecho || ya !== "no" || !correoValido) return;
     const t = window.setTimeout(() => { void guardarAvance({ slug, email: correo, valores }).catch(() => {}); }, 2000);
     return () => window.clearTimeout(t);
-  }, [valores, correo, correoValido, revisado, slug, preview, hecho]);
+  }, [valores, correo, correoValido, ya, slug, preview, hecho]);
   const esquema = aplicarCatalogo(base, mapas, valores);
   const ver = visibles(esquema.campos, valores);
   const poner = (id: string, v: Valor) =>
@@ -276,6 +279,32 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
   };
 
   if (hecho) return <div className="fp"><Gracias texto={esquema.gracias} /></div>;
+
+  if (ya !== "no") {
+    return (
+      <div className="fp">
+        <section className="fp-seccion">
+          <h2 className="fp-cab">¿Ya estaba llenando este formulario?</h2>
+          {ya === "" ? (
+            <div className="flex gap-3 mt-3">
+              <button type="button" className="fp-boton-sec" onClick={() => setYa("si")}>Sí</button>
+              <button type="button" className="fp-boton-sec" onClick={() => setYa("no")}>No, empiezo ahora</button>
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-col gap-3">
+              <label className="fp-et" htmlFor="fp-retomar">Su correo electrónico</label>
+              <input id="fp-retomar" type="email" className="fp-in" value={correoBusca} onChange={(e) => { setCorreoBusca(e.target.value); setSinAvance(false); }} onKeyDown={(e) => { if (e.key === "Enter") void retomar(); }} autoFocus />
+              {sinAvance && <p className="text-sm">No encontramos avance con ese correo. Puede empezar uno nuevo.</p>}
+              <div className="flex gap-3">
+                <button type="button" className="fp-boton-sec" disabled={buscando} onClick={() => void retomar()}>{buscando ? "Buscando…" : "Continuar"}</button>
+                <button type="button" className="fp-enlace" onClick={() => setYa("no")}>Empezar uno nuevo</button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   // Secciones: cada «Título de sección» abre una tarjeta; lo que va antes del primero queda en una tarjeta sin título.
   const secciones: { cab?: CampoForm; campos: CampoForm[] }[] = [];
