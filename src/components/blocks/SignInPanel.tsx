@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { Building2 } from "lucide-react";
+import { Building2, MessagesSquare } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -64,6 +64,26 @@ export function SignInPanel({ entra, demo }: { entra: boolean; demo: boolean }) 
               <p className="text-xs text-[var(--text-faint)]">Falta registrar la aplicación en Azure y cargar sus credenciales en el servidor.</p>
             </>
           )}
+        </section>
+      </Card>
+
+      <Card hover={false} accent="92,205,134">
+        <section id="gcd" className={body}>
+          <div className="flex items-center gap-4">
+            <span className={iconBox}>
+              <MessagesSquare size={21} />
+            </span>
+            <div className="flex flex-col items-start gap-1.5">
+              <Badge tone="green">Acceso exclusivo</Badge>
+              <h2 className="text-xl font-bold leading-tight text-[var(--text)]">GCD Ganadería</h2>
+            </div>
+          </div>
+          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+            Para el equipo de redes: responda comentarios con los datos del gremio y fuentes oficiales, siempre con citas. Ingrese con el usuario que le asignó el administrador.
+          </p>
+          <Button href="/gcd" className="w-full">
+            <MessagesSquare size={16} /> Ingresar a GCD Ganadería
+          </Button>
         </section>
       </Card>
     </div>

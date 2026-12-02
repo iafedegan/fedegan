@@ -33,7 +33,7 @@ export function SiteChrome({ top, bottom, children, template }: { top: ReactNode
     return () => obs.disconnect();
   }, [publico]);
 
-  if (pathname.startsWith("/admin")) return <>{children}</>;
+  if (pathname.startsWith("/admin") || pathname === "/gcd" || pathname.startsWith("/gcd/")) return <>{children}</>;
   // Certificado, carnet y verificación se imprimen: llevan el marco limpio de la Escuela. El resto de la Escuela usa el mismo
   // encabezado y pie que todo el portal, con su propia barra (Cursos, Mi perfil) debajo del encabezado.
   const escuela = pathname.startsWith("/escuela-virtual");

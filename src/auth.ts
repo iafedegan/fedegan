@@ -67,6 +67,31 @@ providers.push(
   }),
 );
 
+// GCD Ganadería: usuarios que da de alta el administrador (sin registro abierto), con el mismo bloqueo por intentos fallidos.
+providers.push(
+  Credentials({
+    id: "gcd",
+    name: "GCD Ganadería",
+    credentials: { email: {}, password: {} },
+    async authorize(credentials) {
+      const db = adminDb();
+      const email = String(credentials?.email ?? "").trim().toLowerCase();
+      const password = String(credentials?.password ?? "");
+      if (!db || !email || !password) return null;
+      const { data } = await db.from("gcd_usuarios").select("*").eq("email", email).maybeSingle();
+      if (!data || !data.activo) return null;
+      if (data.locked_until && new Date(data.locked_until) > new Date()) return null;
+      if (!(await verifyPassword(password, String(data.password_hash)))) {
+        const failed = (data.failed_count ?? 0) + 1;
+        await db.from("gcd_usuarios").update({ failed_count: failed >= 5 ? 0 : failed, locked_until: failed >= 5 ? new Date(Date.now() + 10 * 60_000).toISOString() : null }).eq("email", email);
+        return null;
+      }
+      await db.from("gcd_usuarios").update({ failed_count: 0, locked_until: null, ultimo_ingreso: new Date().toISOString() }).eq("email", email);
+      return { id: `gcd-${email}`, name: String(data.nombre), email, roles: ["gcd.usuario"] } as never;
+    },
+  }),
+);
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers,
   trustHost: true,

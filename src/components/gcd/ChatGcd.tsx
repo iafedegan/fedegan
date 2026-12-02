@@ -1,0 +1,291 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { signOut } from "next-auth/react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, LogOut, Plus, Search, SendHorizontal, Trash2 } from "lucide-react";
+import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
+import { REDES, red as redDe, type Citas, type RedId } from "@/lib/gcd/redes";
+
+type Burbuja = Mensaje & { pendiente?: boolean; estado?: string; error?: string };
+
+const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
+const fecha = (iso: string) => {
+  const d = new Date(iso);
+  const hoy = new Date();
+  return d.toDateString() === hoy.toDateString() ? hora(iso) : d.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
+};
+
+function Fuentes({ citas, abierta, onAbrir }: { citas: Citas; abierta: number | null; onAbrir: (n: number | null) => void }) {
+  if (!citas.fuentes.length) return <p className="mt-2 border-t border-black/5 pt-2 text-[0.72rem] text-[#a2271c]">Sin citas: revise la respuesta antes de publicarla.</p>;
+  return (
+    <div className="mt-2 border-t border-black/5 pt-2">
+      <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-[#5d6e65]">Fuentes</p>
+      <ol className="flex flex-col gap-1">
+        {citas.fuentes.map((f) => (
+          <li key={f.n}>
+            <button type="button" onClick={() => onAbrir(abierta === f.n ? null : f.n)} className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[0.78rem] transition ${abierta === f.n ? "bg-[#e7f6ec]" : "hover:bg-black/[0.03]"}`}>
+              <span className="mt-px flex h-4 min-w-4 items-center justify-center rounded-full bg-[#128c4a] px-1 text-[0.62rem] font-bold text-white">{f.n}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 font-semibold text-[#17251e]">
+                  {f.tipo === "web" ? <ExternalLink size={12} className="shrink-0 text-[#1a73e8]" /> : <FileSpreadsheet size={12} className="shrink-0 text-[#128c4a]" />}
+                  <span className="truncate">{f.titulo}</span>
+                </span>
+                {abierta === f.n && (
+                  <span className="mt-1 block">
+                    <span className="block border-l-2 border-[#128c4a] pl-2 italic text-[#3b4a42]">«{f.cita}»</span>
+                    {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 break-all text-[#1a73e8] underline">{f.url}</a>}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function BurbujaAsistente({ m }: { m: Burbuja }) {
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const r = redDe(m.red);
+  const largo = m.texto.length;
+  const pasa = r.limite !== null && largo > r.limite;
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(m.texto);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 1500);
+    } catch {}
+  };
+  return (
+    <div className="flex justify-start">
+      <div className="relative max-w-[min(42rem,88%)] rounded-2xl rounded-tl-sm bg-white px-3.5 pb-2 pt-2.5 text-[0.95rem] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+        {m.error ? (
+          <p className="text-[#a2271c]">{m.error}</p>
+        ) : m.pendiente && !m.texto ? (
+          <p className="flex items-center gap-2 text-[#5d6e65]">
+            <span className="gcd-puntos" aria-hidden><i /><i /><i /></span>
+            {m.estado ?? "Analizando el comentario…"}
+          </p>
+        ) : (
+          <>
+            <p className="whitespace-pre-wrap">
+              {m.citas?.partes.length && !m.pendiente
+                ? m.citas.partes.map((p, i) => (
+                    <span key={i}>
+                      {p.texto}
+                      {p.refs.map((n) => (
+                        <button key={n} type="button" onClick={() => setAbierta(abierta === n ? null : n)} className="mx-px align-super text-[0.62rem] font-bold text-[#128c4a] hover:underline" aria-label={`Ver fuente ${n}`}>[{n}]</button>
+                      ))}
+                    </span>
+                  ))
+                : m.texto}
+              {m.pendiente && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[#128c4a] align-middle" />}
+            </p>
+            {!m.pendiente && m.citas && <Fuentes citas={m.citas} abierta={abierta} onAbrir={setAbierta} />}
+          </>
+        )}
+        {!m.pendiente && !m.error && (
+          <div className="mt-1.5 flex items-center justify-end gap-3 text-[0.68rem] text-[#667781]">
+            <span className="rounded-full bg-[#f0f2f5] px-2 py-0.5 font-semibold">{r.corto}</span>
+            <span className={pasa ? "font-bold text-[#a2271c]" : ""}>{largo}{r.limite ? `/${r.limite}` : ""} car.</span>
+            <button type="button" onClick={copiar} className="inline-flex items-center gap-1 font-semibold text-[#128c4a] hover:underline">
+              {copiado ? <Check size={13} /> : <Copy size={13} />} {copiado ? "Copiado" : "Copiar"}
+            </button>
+            <span>{hora(m.created_at)}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nombre: string }; iniciales: Conversacion[] }) {
+  const [convs, setConvs] = useState(iniciales);
+  const [actual, setActual] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Burbuja[]>([]);
+  const [texto, setTexto] = useState("");
+  const [red, setRed] = useState<RedId>("whatsapp");
+  const [enviando, setEnviando] = useState(false);
+  const [filtro, setFiltro] = useState("");
+  const [movilChat, setMovilChat] = useState(false);
+  const fin = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      const g = localStorage.getItem("gcd:red");
+      if (g && REDES.some((r) => r.id === g)) queueMicrotask(() => setRed(g as RedId));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("gcd:red", red); } catch {}
+  }, [red]);
+  useEffect(() => {
+    fin.current?.scrollIntoView({ block: "end" });
+  }, [msgs]);
+
+  const abrir = async (id: string | null) => {
+    setActual(id);
+    setMovilChat(true);
+    setMsgs(id ? await mensajesDe(id) : []);
+    setTimeout(() => area.current?.focus(), 50);
+  };
+
+  const quitar = async (id: string) => {
+    if (!confirm("¿Borrar esta conversación? No se puede deshacer.")) return;
+    await borrarConversacion(id);
+    setConvs((c) => c.filter((x) => x.id !== id));
+    if (actual === id) { setActual(null); setMsgs([]); }
+  };
+
+  const enviar = async () => {
+    const t = texto.trim();
+    if (!t || enviando) return;
+    setEnviando(true);
+    setTexto("");
+    const ahora = new Date().toISOString();
+    const idTmp = -Date.now();
+    setMsgs((m) => [...m, { id: idTmp, rol: "usuario", texto: t, red, citas: null, created_at: ahora }, { id: idTmp - 1, rol: "asistente", texto: "", red, citas: null, created_at: ahora, pendiente: true }]);
+    const tocar = (f: (b: Burbuja) => Burbuja) => setMsgs((m) => m.map((b) => (b.id === idTmp - 1 ? f(b) : b)));
+    try {
+      const res = await fetch("/api/gcd/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversacion: actual, texto: t, red }) });
+      if (!res.ok || !res.body) throw new Error((await res.text().catch(() => "")) || "No se pudo enviar.");
+      const lector = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await lector.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lineas = buf.split("\n");
+        buf = lineas.pop() ?? "";
+        for (const l of lineas) {
+          if (!l.trim()) continue;
+          const e = JSON.parse(l);
+          if (e.t === "conv") {
+            setActual(e.id);
+            setConvs((c) => [{ id: e.id, titulo: e.titulo, updated_at: new Date().toISOString() }, ...c.filter((x) => x.id !== e.id)]);
+          } else if (e.t === "estado") tocar((b) => ({ ...b, estado: e.texto }));
+          else if (e.t === "delta") tocar((b) => ({ ...b, texto: b.texto + e.texto }));
+          else if (e.t === "reinicio") tocar((b) => ({ ...b, texto: "" }));
+          else if (e.t === "fin") tocar((b) => ({ ...b, texto: e.texto, citas: e.citas, pendiente: false, created_at: new Date().toISOString() }));
+          else if (e.t === "error") tocar((b) => ({ ...b, pendiente: false, error: e.texto }));
+        }
+      }
+      tocar((b) => (b.pendiente ? { ...b, pendiente: false, error: b.texto ? undefined : "La respuesta se interrumpió. Intente de nuevo." } : b));
+    } catch (e) {
+      tocar((b) => ({ ...b, pendiente: false, error: e instanceof Error ? e.message : "No se pudo enviar." }));
+    } finally {
+      setEnviando(false);
+      listarConversaciones().then(setConvs).catch(() => {});
+    }
+  };
+
+  const visibles = convs.filter((c) => c.titulo.toLowerCase().includes(filtro.toLowerCase()));
+  const tituloActual = convs.find((c) => c.id === actual)?.titulo ?? "Nueva conversación";
+  const rActual = redDe(red);
+
+  return (
+    <div className="gcd flex h-dvh overflow-hidden bg-[#0b3d2c] text-[#111b21]">
+      {/* Lista de conversaciones */}
+      <aside className={`${movilChat ? "hidden md:flex" : "flex"} w-full flex-col border-r border-black/10 bg-white md:w-[22rem] md:min-w-[22rem]`}>
+        <header className="flex items-center gap-3 bg-[#f0f2f5] px-4 py-3">
+          <Image src="/brand/fedegan-icon-round.png" alt="" width={40} height={40} unoptimized className="rounded-full" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold text-[#0b3d2c]">GCD Ganadería</p>
+            <p className="truncate text-xs text-[#667781]">{usuario.nombre}</p>
+          </div>
+          <button type="button" onClick={() => abrir(null)} title="Nueva conversación" aria-label="Nueva conversación" className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><Plus size={20} /></button>
+          <button type="button" onClick={() => signOut({ callbackUrl: "/gcd" })} title="Salir" aria-label="Salir" className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><LogOut size={19} /></button>
+        </header>
+        <div className="px-3 py-2">
+          <label className="flex items-center gap-2 rounded-lg bg-[#f0f2f5] px-3 py-2">
+            <Search size={16} className="text-[#667781]" />
+            <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar conversación" className="w-full bg-transparent text-sm outline-none" />
+          </label>
+        </div>
+        <ul className="flex-1 overflow-y-auto">
+          {visibles.length === 0 && <li className="px-6 py-10 text-center text-sm text-[#667781]">Aún no hay conversaciones. Pegue un comentario para empezar.</li>}
+          {visibles.map((c) => (
+            <li key={c.id} className={`group flex items-center border-b border-black/5 ${actual === c.id ? "bg-[#f0f2f5]" : "hover:bg-[#f5f6f6]"}`}>
+              <button type="button" onClick={() => abrir(c.id)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dff3e6] text-sm font-bold text-[#128c4a]">{c.titulo.slice(0, 1).toUpperCase()}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate font-semibold">{c.titulo}</span>
+                    <span className="shrink-0 text-[0.7rem] text-[#667781]">{fecha(c.updated_at)}</span>
+                  </span>
+                </span>
+              </button>
+              <button type="button" onClick={() => quitar(c.id)} aria-label="Borrar conversación" className="mr-2 rounded-full p-2 text-[#8696a0] opacity-0 transition hover:bg-black/5 hover:text-[#a2271c] focus:opacity-100 group-hover:opacity-100"><Trash2 size={16} /></button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      {/* Conversación */}
+      <section className={`${movilChat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col bg-[#efeae2]`}>
+        <header className="flex items-center gap-3 bg-[#f0f2f5] px-3 py-2.5 sm:px-4">
+          <button type="button" onClick={() => setMovilChat(false)} className="rounded-full p-2 text-[#54656f] hover:bg-black/5 md:hidden" aria-label="Volver"><ArrowLeft size={20} /></button>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#128c4a] text-sm font-bold text-white">IA</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{tituloActual}</p>
+            <p className="truncate text-xs text-[#667781]">Responde solo con los datos cargados y fuentes oficiales, con citas</p>
+          </div>
+        </header>
+
+        <div className="gcd-fondo flex-1 overflow-y-auto px-3 py-4 sm:px-[6%]">
+          <div className="mx-auto flex max-w-4xl flex-col gap-2">
+            {msgs.length === 0 && (
+              <div className="mx-auto mt-8 max-w-md rounded-xl bg-[#fff8c4] px-4 py-3 text-center text-[0.82rem] leading-relaxed text-[#54656f] shadow-sm">
+                Pegue aquí el comentario de la red social, elija dónde va a publicar la respuesta y envíe. La respuesta usa solo los documentos cargados y fuentes oficiales; cada dato lleva su cita.
+              </div>
+            )}
+            {msgs.map((m) =>
+              m.rol === "usuario" ? (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[min(38rem,85%)] rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3.5 pb-1.5 pt-2.5 text-[0.95rem] leading-relaxed shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+                    <p className="whitespace-pre-wrap">{m.texto}</p>
+                    <p className="mt-1 text-right text-[0.68rem] text-[#667781]">Responder en {redDe(m.red).corto} · {hora(m.created_at)}</p>
+                  </div>
+                </div>
+              ) : (
+                <BurbujaAsistente key={m.id} m={m} />
+              ),
+            )}
+            <div ref={fin} />
+          </div>
+        </div>
+
+        <footer className="bg-[#f0f2f5] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:px-4">
+          <div className="mx-auto max-w-4xl">
+            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="Red social de la respuesta">
+              {REDES.map((r) => (
+                <button key={r.id} type="button" role="radio" aria-checked={red === r.id} onClick={() => setRed(r.id)} className={`shrink-0 rounded-full border px-3 py-1 text-[0.78rem] font-semibold transition ${red === r.id ? "border-[#128c4a] bg-[#128c4a] text-white" : "border-[#d1d7db] bg-white text-[#54656f] hover:border-[#128c4a]"}`}>
+                  {r.corto}{r.limite ? ` · ${r.limite}` : ""}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={area}
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
+                rows={Math.min(6, Math.max(1, texto.split("\n").length))}
+                placeholder={`Pegue el comentario… (respuesta para ${rActual.nombre})`}
+                className="max-h-40 min-h-[2.75rem] flex-1 resize-none rounded-xl border-0 bg-white px-4 py-2.5 text-[0.95rem] outline-none"
+              />
+              <button type="button" onClick={() => void enviar()} disabled={enviando || !texto.trim()} aria-label="Enviar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#128c4a] text-white transition hover:bg-[#0f7a40] disabled:opacity-40">
+                <SendHorizontal size={20} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+    </div>
+  );
+}

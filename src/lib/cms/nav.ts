@@ -11,6 +11,14 @@ export const adminNav: AdminNavGroup[] = [
       { label: "Estudiantes", href: "/admin/estudiantes", icon: "users" },
     ],
   },
+  {
+    group: "GCD Ganadería",
+    items: [
+      { label: "Usuarios", href: "/admin/gcd", icon: "users" },
+      { label: "Documentos y datos", href: "/admin/gcd/documentos", icon: "file" },
+      { label: "Abrir el chat", href: "/gcd", icon: "chat", external: true },
+    ],
+  },
   { group: "Formularios", items: [{ label: "Formularios", href: "/admin/formularios", icon: "form" }] },
   {
     group: "Sitio",

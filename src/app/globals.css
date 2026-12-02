@@ -2750,3 +2750,11 @@ html[data-theme="esmeralda"]:has(.mx-hero) { background: #0a1c12; --bg: #0a1c12;
 .sw-rail .sw-sub { color: #ffd23f !important; font-weight: 700; text-shadow: none; }
 .sw-rail .sw-sub:hover, .sw-rail .sw-sub:focus-visible { color: #fff2b0 !important; }
 .sw-rail .sw-sub { font-size: 1rem !important; padding: 0.38rem 0; max-width: 26rem; }
+
+/* GCD Ganadería: fondo del chat y puntos de «escribiendo…» */
+.gcd-fondo { background-color: #efeae2; background-image: radial-gradient(rgba(11, 61, 44, 0.06) 1px, transparent 1px); background-size: 18px 18px; }
+.gcd-puntos { display: inline-flex; gap: 3px; }
+.gcd-puntos i { width: 6px; height: 6px; border-radius: 50%; background: #128c4a; animation: gcd-p 1.2s infinite ease-in-out; }
+.gcd-puntos i:nth-child(2) { animation-delay: 0.15s; }
+.gcd-puntos i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes gcd-p { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
