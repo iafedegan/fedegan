@@ -411,7 +411,7 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
 
       {recuperado && (
         <div className="fp-seccion flex flex-wrap items-center justify-between gap-3 !py-3 text-sm" role="status">
-          <span><b>Recuperamos su avance.</b> Se guarda solo en este navegador mientras usted responde.</span>
+          <span><b>Recuperamos su avance.</b> Se guarda solo mientras usted responde.</span>
           <button type="button" className="fp-enlace" onClick={() => { try { localStorage.removeItem(clave); localStorage.removeItem(claveCodigo); } catch {} if (correoValido && codigo) void borrarAvance({ slug, email: correo, codigo }); setValores({}); setCodigo(""); setNube(""); setRecuperado(false); window.scrollTo({ top: 0 }); }}>Empezar de nuevo</button>
         </div>
       )}
