@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { signOut } from "next-auth/react";
-import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, Link2, X } from "lucide-react";
 import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
-import { REDES, red as redDe, type Fuente, type Parte, type RedId } from "@/lib/gcd/redes";
+import { REDES, red as redDe, type ContextoEnlace, type Fuente, type Parte, type RedId } from "@/lib/gcd/redes";
 
 type Burbuja = Mensaje & { pendiente?: boolean; estado?: string; error?: string };
 
@@ -100,6 +100,39 @@ function VistaRespuesta({ texto, fuentes, partes, avisos, red, titulo, numero }:
   );
 }
 
+const sitioDe = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+/** Lo que se leyó del enlace: a qué publicación responde el comentario (o por qué no se pudo leer). */
+function ContextoVista({ c }: { c: ContextoEnlace }) {
+  const [abierto, setAbierto] = useState(false);
+  if (!c.ok) return <p className="mt-2 rounded-lg bg-[#fff4e0] px-2.5 py-1.5 text-[0.76rem] text-[#7a4a00]">No se pudo leer el enlace. {c.nota}</p>;
+  const bloques = [
+    c.publicacion && { etiqueta: c.comentario ? "Responde a" : "Publicación", ...c.publicacion },
+    c.anterior && { etiqueta: "Antes en el hilo", ...c.anterior },
+    c.citada && { etiqueta: "Cita a", ...c.citada },
+    !c.publicacion && c.pagina && { etiqueta: c.pagina.titulo ?? "Página", texto: c.pagina.texto },
+  ].filter(Boolean) as { etiqueta: string; autor?: string; texto: string }[];
+  if (!bloques.length) return null;
+  const largo = bloques.some((b) => b.texto.length > 220);
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      {bloques.map((b, i) => (
+        <div key={i} className="rounded-lg border-l-[3px] border-[#128c4a] bg-white/70 px-2.5 py-1.5 text-[0.8rem] text-[#3b4a42]">
+          <p className="text-[0.7rem] font-bold text-[#128c4a]">{b.etiqueta}{b.autor ? ` ${b.autor}` : ""}</p>
+          <p className="whitespace-pre-wrap">{abierto || b.texto.length <= 220 ? b.texto : `${b.texto.slice(0, 220)}…`}</p>
+        </div>
+      ))}
+      {largo && <button type="button" onClick={() => setAbierto(!abierto)} className="self-start text-[0.72rem] font-semibold text-[#128c4a] hover:underline">{abierto ? "Ver menos" : "Ver todo"}</button>}
+    </div>
+  );
+}
+
 function BurbujaAsistente({ m }: { m: Burbuja }) {
   const ops = m.citas?.opciones;
   return (
@@ -147,6 +180,8 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
   const [texto, setTexto] = useState("");
   const [aclara, setAclara] = useState("");
   const [verAclara, setVerAclara] = useState(false);
+  const [enlace, setEnlace] = useState("");
+  const [verEnlace, setVerEnlace] = useState(false);
   const [red, setRed] = useState<RedId>("whatsapp");
   const [enviando, setEnviando] = useState(false);
   const [filtro, setFiltro] = useState("");
@@ -182,19 +217,30 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
   };
 
   const enviar = async () => {
-    const t = texto.trim();
-    if (!t || enviando) return;
+    let t = texto.trim();
+    let en = enlace.trim();
+    // Si pegaron el enlace junto con el comentario, se separa.
+    if (!en) {
+      const m = t.match(/https?:\/\/[^\s<>"«»]+/i);
+      if (m) {
+        en = m[0].replace(/[),.;:!?»"']+$/, "");
+        t = t.replace(m[0], " ").replace(/\s{2,}/g, " ").trim();
+      }
+    }
+    if ((!t && !en) || enviando) return;
     setEnviando(true);
     const ac = aclara.trim();
     setTexto("");
     setAclara("");
     setVerAclara(false);
+    setEnlace("");
+    setVerEnlace(false);
     const ahora = new Date().toISOString();
     const idTmp = -Date.now();
-    setMsgs((m) => [...m, { id: idTmp, rol: "usuario", texto: t, red, citas: null, aclaraciones: ac || null, created_at: ahora }, { id: idTmp - 1, rol: "asistente", texto: "", red, citas: null, created_at: ahora, pendiente: true }]);
+    setMsgs((m) => [...m, { id: idTmp, rol: "usuario", texto: t, red, citas: null, aclaraciones: ac || null, enlace: en || null, contexto: null, created_at: ahora }, { id: idTmp - 1, rol: "asistente", texto: "", red, citas: null, created_at: ahora, pendiente: true }]);
     const tocar = (f: (b: Burbuja) => Burbuja) => setMsgs((m) => m.map((b) => (b.id === idTmp - 1 ? f(b) : b)));
     try {
-      const res = await fetch("/api/gcd/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversacion: actual, texto: t, red, aclaraciones: ac }) });
+      const res = await fetch("/api/gcd/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversacion: actual, texto: t, red, aclaraciones: ac, enlace: en }) });
       if (!res.ok || !res.body) throw new Error((await res.text().catch(() => "")) || "No se pudo enviar.");
       const lector = res.body.getReader();
       const dec = new TextDecoder();
@@ -212,6 +258,7 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
             setActual(e.id);
             setConvs((c) => [{ id: e.id, titulo: e.titulo, updated_at: new Date().toISOString() }, ...c.filter((x) => x.id !== e.id)]);
           } else if (e.t === "estado") tocar((b) => ({ ...b, estado: e.texto }));
+          else if (e.t === "enlace") setMsgs((ms) => ms.map((b) => (b.id === idTmp ? { ...b, texto: e.texto, contexto: e.contexto } : b)));
           else if (e.t === "fin") tocar((b) => ({ ...b, texto: e.texto, citas: e.citas, pendiente: false, created_at: new Date().toISOString() }));
           else if (e.t === "error") tocar((b) => ({ ...b, pendiente: false, error: e.texto }));
         }
@@ -282,14 +329,21 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
           <div className="mx-auto flex max-w-4xl flex-col gap-2">
             {msgs.length === 0 && (
               <div className="mx-auto mt-8 max-w-md rounded-xl bg-[#fff8c4] px-4 py-3 text-center text-[0.82rem] leading-relaxed text-[#54656f] shadow-sm">
-                Pegue aquí el comentario que quiere responder, elija la red donde va a publicar y envíe. Recibirá tres respuestas posibles, con cifras de los datos cargados y de fuentes oficiales, cada una con sus citas.
+                Pegue aquí el comentario que quiere responder o su enlace (botón azul), elija la red donde va a publicar y envíe. Recibirá tres respuestas posibles, con cifras de los datos cargados y de fuentes oficiales, cada una con sus citas.
               </div>
             )}
             {msgs.map((m) =>
               m.rol === "usuario" ? (
                 <div key={m.id} className="flex justify-end">
                   <div className="max-w-[min(38rem,85%)] rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3.5 pb-1.5 pt-2.5 text-[0.95rem] leading-relaxed shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
-                    <p className="whitespace-pre-wrap">{m.texto}</p>
+                    {m.enlace && (
+                      <a href={m.enlace} target="_blank" rel="noopener noreferrer" className="mb-1 flex items-center gap-1.5 truncate text-[0.78rem] font-semibold text-[#1a73e8] hover:underline">
+                        <Link2 size={13} className="shrink-0" />
+                        {sitioDe(m.enlace)}
+                      </a>
+                    )}
+                    {m.texto ? <p className="whitespace-pre-wrap">{m.texto}</p> : <p className="italic text-[#667781]">Leyendo el comentario del enlace…</p>}
+                    {m.contexto && <ContextoVista c={m.contexto} />}
                     {m.aclaraciones && (
                       <p className="mt-2 whitespace-pre-wrap rounded-lg bg-white/60 px-2.5 py-1.5 text-[0.8rem] text-[#3b4a42]"><span className="font-bold text-[#7a3fb0]">Aclaraciones del equipo: </span>{m.aclaraciones}</p>
                     )}
@@ -313,6 +367,16 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
                 </button>
               ))}
             </div>
+            {verEnlace && (
+              <div className="mb-2 rounded-xl border border-[#c6dafc] bg-[#f4f8ff] p-2.5">
+                <div className="mb-1 flex items-center justify-between">
+                  <p className="text-[0.75rem] font-bold text-[#1a73e8]">Enlace del comentario o de la publicación (para saber a qué se responde)</p>
+                  <button type="button" onClick={() => { setVerEnlace(false); setEnlace(""); }} aria-label="Quitar enlace" className="rounded-full p-1 text-[#1a73e8] hover:bg-black/5"><X size={14} /></button>
+                </div>
+                <input type="url" inputMode="url" value={enlace} onChange={(e) => setEnlace(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void enviar(); } }} placeholder="https://x.com/usuario/status/… (también TikTok, YouTube, Facebook, Instagram o una noticia)" className="w-full rounded-lg border-0 bg-white px-3 py-2 text-[0.88rem] outline-none" />
+                <p className="mt-1 text-[0.7rem] text-[#54656f]">Con el enlace del comentario basta: se lee el comentario y la publicación a la que responde. En Facebook e Instagram pegue también el texto.</p>
+              </div>
+            )}
             {verAclara && (
               <div className="mb-2 rounded-xl border border-[#d9c7ec] bg-[#faf6fe] p-2.5">
                 <div className="mb-1 flex items-center justify-between">
@@ -323,6 +387,7 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
               </div>
             )}
             <div className="flex items-end gap-2">
+              <button type="button" onClick={() => setVerEnlace((v) => !v)} title="Pegar el enlace del comentario" aria-label="Pegar el enlace del comentario" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${verEnlace || enlace ? "bg-[#1a73e8] text-white" : "bg-white text-[#1a73e8] hover:bg-[#eaf1fe]"}`}><Link2 size={19} /></button>
               <button type="button" onClick={() => setVerAclara((v) => !v)} title="Agregar aclaraciones del equipo" aria-label="Agregar aclaraciones del equipo" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${verAclara || aclara ? "bg-[#7a3fb0] text-white" : "bg-white text-[#7a3fb0] hover:bg-[#f3ecfa]"}`}><Lightbulb size={19} /></button>
               <textarea
                 ref={area}
@@ -330,10 +395,10 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
                 rows={Math.min(6, Math.max(1, texto.split("\n").length))}
-                placeholder={`Pegue el comentario… (respuesta para ${rActual.nombre})`}
+                placeholder={`Pegue el comentario o su enlace… (respuesta para ${rActual.nombre})`}
                 className="max-h-40 min-h-[2.75rem] flex-1 resize-none rounded-xl border-0 bg-white px-4 py-2.5 text-[0.95rem] outline-none"
               />
-              <button type="button" onClick={() => void enviar()} disabled={enviando || !texto.trim()} aria-label="Enviar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#128c4a] text-white transition hover:bg-[#0f7a40] disabled:opacity-40">
+              <button type="button" onClick={() => void enviar()} disabled={enviando || (!texto.trim() && !enlace.trim())} aria-label="Enviar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#128c4a] text-white transition hover:bg-[#0f7a40] disabled:opacity-40">
                 <SendHorizontal size={20} />
               </button>
             </div>

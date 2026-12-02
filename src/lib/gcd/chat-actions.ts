@@ -2,10 +2,10 @@
 
 import { adminDb } from "@/lib/cms/client";
 import { usuarioGcd } from "./acceso";
-import type { Citas } from "./redes";
+import type { Citas, ContextoEnlace } from "./redes";
 
 export type Conversacion = { id: string; titulo: string; updated_at: string };
-export type Mensaje = { id: number; rol: "usuario" | "asistente"; texto: string; red: string | null; citas: Citas | null; aclaraciones?: string | null; created_at: string };
+export type Mensaje = { id: number; rol: "usuario" | "asistente"; texto: string; red: string | null; citas: Citas | null; aclaraciones?: string | null; enlace?: string | null; contexto?: ContextoEnlace | null; created_at: string };
 
 export async function listarConversaciones(): Promise<Conversacion[]> {
   const u = await usuarioGcd();
@@ -21,7 +21,7 @@ export async function mensajesDe(id: string): Promise<Mensaje[]> {
   if (!u || !db) return [];
   const { data: c } = await db.from("gcd_conversaciones").select("id").eq("id", id).eq("usuario", u.email).maybeSingle();
   if (!c) return [];
-  const { data } = await db.from("gcd_mensajes").select("id,rol,texto,red,citas,aclaraciones,created_at").eq("conversacion_id", id).order("id");
+  const { data } = await db.from("gcd_mensajes").select("id,rol,texto,red,citas,aclaraciones,enlace,contexto,created_at").eq("conversacion_id", id).order("id");
   return ((data ?? []) as Mensaje[]).map((m) => ({ ...m, citas: m.citas && !Array.isArray(m.citas) ? m.citas : null }));
 }
 

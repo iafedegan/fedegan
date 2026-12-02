@@ -81,6 +81,31 @@ export async function generarGemini(key: string, body: Record<string, unknown>, 
 
 export const textoDe = (r: Respuesta) => (r.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
 
+/**
+ * Respaldo para enlaces que no se dejan leer directamente: la herramienta de Gemini que abre páginas («URL context»).
+ * Solo se acepta si Gemini confirma que pudo abrir la página; si no, devuelve null (nunca un texto supuesto).
+ */
+export async function leerUrlConGemini(key: string, url: string): Promise<string | null> {
+  try {
+    const r = await generarGemini(
+      key,
+      {
+        contents: [{ role: "user", parts: [{ text: `Abra esta página y transcriba, sin resumir, sin opinar y sin agregar nada, el texto de la publicación principal con su autor y, si se ven, los comentarios. Si no puede abrirla, responda solo NO_DISPONIBLE.\n${url}` }] }],
+        tools: [{ urlContext: {} }],
+      },
+      40_000,
+      MODELO_GCD,
+      1,
+    );
+    const c = r.candidates?.[0] as { urlContextMetadata?: { urlMetadata?: { urlRetrievalStatus?: string }[] } } | undefined;
+    const abrio = (c?.urlContextMetadata?.urlMetadata ?? []).some((m) => /SUCCESS/i.test(m.urlRetrievalStatus ?? ""));
+    const texto = textoDe(r);
+    return abrio && texto && !/NO_DISPONIBLE/.test(texto) ? texto : null;
+  } catch {
+    return null;
+  }
+}
+
 // Nombres válidos: gemini-<versión>-pro|flash, con o sin «-preview», «-latest», fecha o número de versión.
 // Se dejan por fuera las variantes especiales (lite, imagen, audio, voz, embeddings, robótica, uso de computador…).
 const VALIDO = /^gemini-(\d+(?:\.\d+)?)-(pro|flash)(?:-preview(?:-\d{2}-\d{2,4})?|-latest|-\d{3}|-exp(?:-\d{4})?)?$/;

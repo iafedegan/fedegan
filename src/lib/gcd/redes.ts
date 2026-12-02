@@ -23,3 +23,20 @@ export type Opcion = { enfoque: string; texto: string; fuentes: Fuente[]; partes
  * el modelo que la escribió, lo que el ganadero debe revisar y las opciones cuando se generan varias.
  */
 export type Citas = { fuentes: Fuente[]; partes: Parte[]; analisis?: string; avisos?: string[]; modelo?: string; opciones?: Opcion[] };
+
+export type TextoAutor = { autor?: string; texto: string };
+/**
+ * Lo que se leyó del enlace que pegó el ganadero: el comentario, la publicación a la que responde (y la citada o la
+ * anterior en el hilo) o, en páginas en general, su contenido. `nota` explica por qué no se pudo leer.
+ */
+export type ContextoEnlace = {
+  url: string;
+  sitio: string;
+  ok: boolean;
+  comentario?: TextoAutor;
+  publicacion?: TextoAutor;
+  anterior?: TextoAutor;
+  citada?: TextoAutor;
+  pagina?: { titulo?: string; texto: string };
+  nota?: string;
+};
