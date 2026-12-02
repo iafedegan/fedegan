@@ -416,12 +416,6 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
         </div>
       )}
 
-      {codigo && nube !== "codigo" && (
-        <div className="fp-seccion !py-3 text-sm" role="status">
-          <b>Su código para continuar en otro equipo: <span className="tracking-widest">{codigo}</span></b>
-          <span className="block text-[#6b7d71]">Anótelo. Con su correo y este código puede seguir desde cualquier navegador. Su avance se guarda solo.</span>
-        </div>
-      )}
       {nube === "codigo" && (
         <div className="fp-seccion !py-3 text-sm" role="alert">
           Ese correo ya tiene un avance guardado en otro equipo. Para no sobrescribirlo, use «Ya empecé en otro equipo» (abajo) con su código.
@@ -476,6 +470,7 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
             {pending ? <Loader2 size={19} className="animate-spin" aria-hidden /> : <Send size={19} aria-hidden />} {pending ? "Enviando…" : "Enviar respuestas"}
           </button>
           <p className="fp-legal">Sus respuestas llegan solo al equipo de FEDEGÁN que creó este formulario.</p>
+          {codigo && nube !== "codigo" && <p className="fp-legal">Para continuar en otro equipo use su correo y este código: <b className="tracking-widest">{codigo}</b></p>}
         </div>
       )}
     </form>
