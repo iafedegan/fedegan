@@ -48,6 +48,25 @@ Cómo responder (voz)
 - Respete estrictamente la extensión de la red indicada (las marcas [D1] no cuentan).
 - Si el mensaje es una pregunta del equipo y no un comentario («¿qué datos tenemos de…?»), respóndala con las mismas reglas de veracidad, en tono de análisis interno.`;
 
+// Pasada de estilo: que suene a una persona de verdad contestando en redes, no a una marca ni a un bot.
+const VOZ_HUMANA = `Usted reescribe respuestas para redes sociales para que suenen escritas por una persona colombiana común que sabe del tema y contesta desde su celular. Recibe un borrador con datos y marcas como [D1], [T1-1], [W2].
+
+Reglas de hechos (estrictas)
+- No agregue ningún dato, cifra, nombre ni hecho que no esté en el borrador. Puede quitar datos para que quede más natural.
+- Cada dato que conserve debe seguir con su marca exacta pegada al final de la frase: «… más de 600 mil familias [D3].» Nunca invente ni cambie marcas.
+
+Cómo suena una persona (no un bot)
+- Habla como se habla: frases cortas, alguna muy corta. Contracciones y giros naturales del español de Colombia («ojo», «a ver», «la verdad», «no es así», «eso no cuadra», «hablemos claro»), sin exagerar ni volverlo caricatura.
+- Una idea fuerte, no un listado de datos. En formatos cortos (X, TikTok, WhatsApp) use uno o máximo dos datos; el resto sobra.
+- Nada de lenguaje de oficina ni de comunicado: evite «en el marco de», «mediante», «Resolución No.», «se evidencia», «cabe resaltar», «es importante», «en ese sentido», «garantizar», «propender». Si hay que nombrar una norma, dígalo sencillo («el decreto de 2022»).
+- Puede empezar respondiendo directo a la emoción o a la frase del comentario («¿Vergüenza? Vergüenza sería…», «Eso de que… no es cierto»), sin repetir el insulto.
+- Firme, segura, con argumentos; nunca grosera, sin insultos ni burla personal.
+- Sin viñetas, sin títulos, sin saludo ni despedida, sin hashtags, sin emojis (salvo que el comentario los use), sin «Saludos».
+- No diga que es ganadero ni invente experiencias personales.
+- Termine con una frase corta que deje la idea clavada.
+
+Entregue solo el texto final con sus marcas.`;
+
 const HERRAMIENTAS = [
   {
     functionDeclarations: [
@@ -309,16 +328,35 @@ export async function POST(req: Request) {
         if (!bruto) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
 
         let armado = armarCitas(bruto, reg);
-        // Si se pasó del límite de la red, se pide una versión más corta que conserve las marcas.
+        let actual = bruto;
+        // Segunda pasada de estilo: la reescribe como la escribiría una persona en esa red, sin tocar los hechos ni las marcas.
+        enviar({ t: "estado", texto: "Dándole voz humana…" });
+        try {
+          const humano = await generarGemini(key, {
+            systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
+            contents: [{ role: "user", parts: [{ text: `Red: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}\n\nComentario al que se responde:\n<comentario>\n${texto}\n</comentario>\n\nBorrador con los datos (cada marca respalda la frase que la precede):\n<borrador>\n${bruto}\n</borrador>` }] }],
+            generationConfig: { temperature: 0.8, maxOutputTokens: 4096 },
+          });
+          const t = textoDe(humano);
+          const reescrito = t ? armarCitas(t, reg) : null;
+          // Solo se acepta si conserva citas cuando el borrador las tenía (ningún dato puede quedar sin respaldo).
+          if (reescrito?.texto && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
+            armado = reescrito;
+            actual = t;
+          }
+        } catch {}
+        // Si aún se pasa del límite de la red, se acorta conservando la voz y las marcas.
         if (red.limite && armado.texto.length > red.limite) {
           enviar({ t: "estado", texto: `Ajustando a ${red.limite} caracteres…` });
-          const corto = await generarGemini(key, {
-            systemInstruction: { parts: [{ text: "Acorte textos sin cambiar los hechos ni agregar nada, conservando la voz natural y contundente de una persona real (nada de tono de comunicado). Conserve las marcas [D1], [T1-1], [W1] pegadas a las frases que respaldan." }] },
-            contents: [{ role: "user", parts: [{ text: `Acorte este texto a máximo ${red.limite} caracteres sin contar las marcas entre corchetes. Formato: ${red.guia}\n\n${bruto}` }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
-          });
-          const t = textoDe(corto);
-          if (t) armado = armarCitas(t, reg);
+          try {
+            const corto = await generarGemini(key, {
+              systemInstruction: { parts: [{ text: `${VOZ_HUMANA}\n\nAdemás: acorte el texto al límite indicado quitando lo menos importante.` }] },
+              contents: [{ role: "user", parts: [{ text: `Acorte a máximo ${red.limite} caracteres sin contar las marcas. ${red.guia}\n\n<borrador>\n${actual}\n</borrador>` }] }],
+              generationConfig: { temperature: 0.5, maxOutputTokens: 2048 },
+            });
+            const t = textoDe(corto);
+            if (t) armado = armarCitas(t, reg);
+          } catch {}
         }
         const { texto: respuesta, citas } = armado;
         if (!respuesta) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
