@@ -4,6 +4,7 @@ import "./formulario.css";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AlertCircle, Briefcase, Copy, Loader2, Paperclip, Plus, Search, Send, Sparkles, Trash2 } from "lucide-react";
 import { enviarFormulario } from "@/lib/cms/formularios-actions";
+import { borrarAvance, guardarAvance, recuperarAvance } from "@/lib/cms/formulario-avance-actions";
 import {
   MAX_FILAS, aplicarCatalogo, columnaVisible, esFilas, esPregunta, opcionesForm, visibles,
   type CampoForm, type ColumnaTabla, type EsquemaForm, type Fila, type MapaCargos, type Valor,
@@ -233,6 +234,43 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
     }, 500);
     return () => window.clearTimeout(t);
   }, [valores, clave, preview, hecho]);
+  // Avance en el servidor, por correo: sirve para seguir en otro navegador o equipo con un código personal.
+  const claveCodigo = `fp-codigo:${slug}`;
+  const [codigo, setCodigo] = useState("");
+  const [nube, setNube] = useState<"" | "ok" | "codigo">("");
+  const [otro, setOtro] = useState({ abierto: false, correo: "", codigo: "", msg: "", ocupado: false });
+  const correoCampo = base.campos.find((c) => c.tipo === "correo")?.id;
+  const correo = correoCampo && typeof valores[correoCampo] === "string" ? (valores[correoCampo] as string).trim().toLowerCase() : "";
+  const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo);
+  useEffect(() => {
+    if (preview) return;
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCodigo(localStorage.getItem(claveCodigo) ?? "");
+    } catch {}
+  }, [claveCodigo, preview]);
+  useEffect(() => {
+    if (preview || hecho || !cargado.current || !correoValido || nube === "codigo") return;
+    const t = window.setTimeout(async () => {
+      const r = await guardarAvance({ slug, email: correo, codigo: codigo || undefined, valores }).catch(() => null);
+      if (!r) return;
+      if (r.ok) {
+        setNube("ok");
+        if (r.codigo) { setCodigo(r.codigo); try { localStorage.setItem(claveCodigo, r.codigo); } catch {} }
+      } else if (r.error === "codigo") setNube("codigo");
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [valores, correo, correoValido, codigo, slug, preview, hecho, nube, claveCodigo]);
+  const continuarDesdeOtro = async () => {
+    setOtro((o) => ({ ...o, ocupado: true, msg: "" }));
+    const r = await recuperarAvance({ slug, email: otro.correo, codigo: otro.codigo }).catch(() => null);
+    if (r?.ok && r.valores) {
+      setValores(r.valores); setCodigo(otro.codigo.trim().toUpperCase()); setNube("ok"); setRecuperado(true);
+      try { localStorage.setItem(claveCodigo, otro.codigo.trim().toUpperCase()); } catch {}
+      setOtro({ abierto: false, correo: "", codigo: "", msg: "", ocupado: false });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else setOtro((o) => ({ ...o, ocupado: false, msg: "No encontramos un avance con ese correo y ese código. Revíselos e intente de nuevo." }));
+  };
   const esquema = aplicarCatalogo(base, mapas, valores);
   const ver = visibles(esquema.campos, valores);
   const poner = (id: string, v: Valor) =>
@@ -360,7 +398,8 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
         start(async () => {
           const r = await enviarFormulario(fd);
           if (r.ok) {
-            try { localStorage.removeItem(clave); } catch {}
+            try { localStorage.removeItem(clave); localStorage.removeItem(claveCodigo); } catch {}
+            if (correoValido && codigo) void borrarAvance({ slug, email: correo, codigo });
             setHecho(true);
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else setError(r.error ?? "No se pudo enviar. Intente de nuevo.");
@@ -373,7 +412,32 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
       {recuperado && (
         <div className="fp-seccion flex flex-wrap items-center justify-between gap-3 !py-3 text-sm" role="status">
           <span><b>Recuperamos su avance.</b> Se guarda solo en este navegador mientras usted responde.</span>
-          <button type="button" className="fp-enlace" onClick={() => { try { localStorage.removeItem(clave); } catch {} setValores({}); setRecuperado(false); window.scrollTo({ top: 0 }); }}>Empezar de nuevo</button>
+          <button type="button" className="fp-enlace" onClick={() => { try { localStorage.removeItem(clave); localStorage.removeItem(claveCodigo); } catch {} if (correoValido && codigo) void borrarAvance({ slug, email: correo, codigo }); setValores({}); setCodigo(""); setNube(""); setRecuperado(false); window.scrollTo({ top: 0 }); }}>Empezar de nuevo</button>
+        </div>
+      )}
+
+      {codigo && nube !== "codigo" && (
+        <div className="fp-seccion !py-3 text-sm" role="status">
+          <b>Su código para continuar en otro equipo: <span className="tracking-widest">{codigo}</span></b>
+          <span className="block text-[#6b7d71]">Anótelo. Con su correo y este código puede seguir desde cualquier navegador. Su avance se guarda solo.</span>
+        </div>
+      )}
+      {nube === "codigo" && (
+        <div className="fp-seccion !py-3 text-sm" role="alert">
+          Ese correo ya tiene un avance guardado en otro equipo. Para no sobrescribirlo, use «Ya empecé en otro equipo» (abajo) con su código.
+        </div>
+      )}
+      {!hecho && !preview && (
+        <div className="fp-seccion !py-3 text-sm">
+          <button type="button" className="fp-enlace" onClick={() => setOtro((o) => ({ ...o, abierto: !o.abierto }))}>Ya empecé en otro equipo</button>
+          {otro.abierto && (
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="flex min-w-[14rem] flex-1 flex-col gap-1">Correo institucional<input type="email" className="fp-in" value={otro.correo} onChange={(e) => setOtro({ ...otro, correo: e.target.value })} /></label>
+              <label className="flex w-44 flex-col gap-1">Código<input className="fp-in uppercase" maxLength={9} placeholder="XXXX-XXXX" value={otro.codigo} onChange={(e) => setOtro({ ...otro, codigo: e.target.value })} /></label>
+              <button type="button" className="fp-boton-sec" disabled={otro.ocupado} onClick={continuarDesdeOtro}>{otro.ocupado ? "Buscando…" : "Continuar"}</button>
+              {otro.msg && <p className="w-full text-[#b3261e]">{otro.msg}</p>}
+            </div>
+          )}
         </div>
       )}
 
