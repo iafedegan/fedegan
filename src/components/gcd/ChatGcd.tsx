@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { signOut } from "next-auth/react";
-import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, X } from "lucide-react";
 import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
 import { REDES, red as redDe, type Citas, type RedId } from "@/lib/gcd/redes";
 
@@ -28,7 +28,7 @@ function Fuentes({ citas, abierta, onAbrir }: { citas: Citas; abierta: number | 
               <span className="mt-px flex h-4 min-w-4 items-center justify-center rounded-full bg-[#128c4a] px-1 text-[0.62rem] font-bold text-white">{f.n}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 font-semibold text-[#17251e]">
-                  {f.tipo === "web" ? <ExternalLink size={12} className="shrink-0 text-[#1a73e8]" /> : f.tipo === "tabla" ? <Sigma size={12} className="shrink-0 text-[#b26b00]" /> : /hoja|filas/.test(f.titulo) ? <FileSpreadsheet size={12} className="shrink-0 text-[#128c4a]" /> : <FileText size={12} className="shrink-0 text-[#128c4a]" />}
+                  {f.tipo === "equipo" ? <UsersRound size={12} className="shrink-0 text-[#7a3fb0]" /> : f.tipo === "web" ? <ExternalLink size={12} className="shrink-0 text-[#1a73e8]" /> : f.tipo === "tabla" ? <Sigma size={12} className="shrink-0 text-[#b26b00]" /> : /hoja|filas/.test(f.titulo) ? <FileSpreadsheet size={12} className="shrink-0 text-[#128c4a]" /> : <FileText size={12} className="shrink-0 text-[#128c4a]" />}
                   <span className="truncate">{f.titulo}</span>
                 </span>
                 {abierta === f.n && (
@@ -108,6 +108,8 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
   const [actual, setActual] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Burbuja[]>([]);
   const [texto, setTexto] = useState("");
+  const [aclara, setAclara] = useState("");
+  const [verAclara, setVerAclara] = useState(false);
   const [red, setRed] = useState<RedId>("whatsapp");
   const [enviando, setEnviando] = useState(false);
   const [filtro, setFiltro] = useState("");
@@ -146,13 +148,16 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
     const t = texto.trim();
     if (!t || enviando) return;
     setEnviando(true);
+    const ac = aclara.trim();
     setTexto("");
+    setAclara("");
+    setVerAclara(false);
     const ahora = new Date().toISOString();
     const idTmp = -Date.now();
-    setMsgs((m) => [...m, { id: idTmp, rol: "usuario", texto: t, red, citas: null, created_at: ahora }, { id: idTmp - 1, rol: "asistente", texto: "", red, citas: null, created_at: ahora, pendiente: true }]);
+    setMsgs((m) => [...m, { id: idTmp, rol: "usuario", texto: t, red, citas: null, aclaraciones: ac || null, created_at: ahora }, { id: idTmp - 1, rol: "asistente", texto: "", red, citas: null, created_at: ahora, pendiente: true }]);
     const tocar = (f: (b: Burbuja) => Burbuja) => setMsgs((m) => m.map((b) => (b.id === idTmp - 1 ? f(b) : b)));
     try {
-      const res = await fetch("/api/gcd/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversacion: actual, texto: t, red }) });
+      const res = await fetch("/api/gcd/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversacion: actual, texto: t, red, aclaraciones: ac }) });
       if (!res.ok || !res.body) throw new Error((await res.text().catch(() => "")) || "No se pudo enviar.");
       const lector = res.body.getReader();
       const dec = new TextDecoder();
@@ -250,6 +255,9 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
                 <div key={m.id} className="flex justify-end">
                   <div className="max-w-[min(38rem,85%)] rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3.5 pb-1.5 pt-2.5 text-[0.95rem] leading-relaxed shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                     <p className="whitespace-pre-wrap">{m.texto}</p>
+                    {m.aclaraciones && (
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-white/60 px-2.5 py-1.5 text-[0.8rem] text-[#3b4a42]"><span className="font-bold text-[#7a3fb0]">Aclaraciones del equipo: </span>{m.aclaraciones}</p>
+                    )}
                     <p className="mt-1 text-right text-[0.68rem] text-[#667781]">Responder en {redDe(m.red).corto} · {hora(m.created_at)}</p>
                   </div>
                 </div>
@@ -270,7 +278,17 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
                 </button>
               ))}
             </div>
+            {verAclara && (
+              <div className="mb-2 rounded-xl border border-[#d9c7ec] bg-[#faf6fe] p-2.5">
+                <div className="mb-1 flex items-center justify-between">
+                  <p className="text-[0.75rem] font-bold text-[#7a3fb0]">Aclaraciones del equipo (hechos que usted confirma; se usan y se citan)</p>
+                  <button type="button" onClick={() => { setVerAclara(false); setAclara(""); }} aria-label="Quitar aclaraciones" className="rounded-full p-1 text-[#7a3fb0] hover:bg-black/5"><X size={14} /></button>
+                </div>
+                <textarea value={aclara} onChange={(e) => setAclara(e.target.value)} rows={3} placeholder="Ej.: Se invitó a todos los senadores. Quien invitó fue la Junta Directiva, no el presidente. Gracias a esas conversaciones se frenaron las invasiones de tierras…" className="w-full resize-y rounded-lg border-0 bg-white px-3 py-2 text-[0.88rem] outline-none" />
+              </div>
+            )}
             <div className="flex items-end gap-2">
+              <button type="button" onClick={() => setVerAclara((v) => !v)} title="Agregar aclaraciones del equipo" aria-label="Agregar aclaraciones del equipo" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${verAclara || aclara ? "bg-[#7a3fb0] text-white" : "bg-white text-[#7a3fb0] hover:bg-[#f3ecfa]"}`}><Lightbulb size={19} /></button>
               <textarea
                 ref={area}
                 value={texto}

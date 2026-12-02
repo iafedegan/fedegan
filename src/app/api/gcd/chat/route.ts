@@ -36,6 +36,11 @@ Reglas de veracidad (no negociables)
 - Si no hay datos suficientes, dígalo con una frase corta en lugar de suplir con conocimiento general.
 - No haga afirmaciones médicas, legales ni sanitarias que no estén en las fuentes.
 
+Siempre aclare
+- El objetivo de cada respuesta es ACLARAR: tome la idea equivocada o incompleta del comentario y muestre el contexto que le falta, con hechos.
+- Un recurso que funciona muy bien es una serie corta de preguntas que revelan lo que la persona no sabe: «¿Sabe usted que…? ¿Sabía que…?», cada una con un hecho respaldado. Úselo cuando el comentario acuse o generalice; no en todas las respuestas.
+- Si el equipo envía ACLARACIONES DEL EQUIPO, son hechos que FEDEGÁN conoce de primera mano: úselos como base de la respuesta, márquelos con su marca [E1], [E2]… y, si puede, refuércelos con datos de las herramientas. Corrija su redacción y ortografía; no copie errores.
+
 Cómo responder (voz)
 - Escriba como una persona real que contesta en la red social: natural, directa y segura, con la contundencia de quien conoce los datos. Nada que suene a comunicado, a servicio al cliente ni a inteligencia artificial.
 - Prohibido: «Entendemos su preocupación», «Es importante destacar», «Cabe resaltar», «En resumen», «Como gremio…», «Agradecemos su comentario», listas con viñetas, frases de relleno y cierres tipo «¡Gracias por su atención!».
@@ -63,6 +68,8 @@ Cómo suena una persona (no un bot)
 - Firme, segura, con argumentos; nunca grosera, sin insultos ni burla personal.
 - Sin viñetas, sin títulos, sin saludo ni despedida, sin hashtags, sin emojis (salvo que el comentario los use), sin «Saludos».
 - No diga que es ganadero ni invente experiencias personales.
+- Siempre aclare: muestre lo que el comentario no tiene en cuenta. Si encaja, use preguntas del tipo «¿Sabe usted que…? ¿Sabía que…?» seguidas de hechos, con ritmo de conversación.
+- Las marcas [E1], [E2]… son aclaraciones del equipo: consérvelas igual que las demás.
 - Termine con una frase corta que deje la idea clavada.
 
 Entregue solo el texto final con sus marcas.`;
@@ -119,12 +126,12 @@ function armarCitas(bruto: string, reg: Map<string, Registro>): { texto: string;
   const fuentes: Fuente[] = [];
   const num = new Map<string, number>();
   const partes: Parte[] = [];
-  const re = /((?:\s*\[(?:[DTW]\d+(?:-\d+)?)(?:\s*,\s*[DTW]\d+(?:-\d+)?)*\])+)/g;
+  const re = /((?:\s*\[(?:[DTWE]\d+(?:-\d+)?)(?:\s*,\s*[DTWE]\d+(?:-\d+)?)*\])+)/g;
   let ultimo = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(bruto))) {
     const texto = bruto.slice(ultimo, m.index);
-    const ids = m[1].match(/[DTW]\d+(?:-\d+)?/g) ?? [];
+    const ids = m[1].match(/[DTWE]\d+(?:-\d+)?/g) ?? [];
     const refs: number[] = [];
     for (const id of ids) {
       const r = reg.get(id);
@@ -151,7 +158,8 @@ export async function POST(req: Request) {
   if (!u) return new Response("Sin acceso", { status: 401 });
   const db = adminDb();
   if (!db) return new Response("Sin base de datos", { status: 500 });
-  const body = (await req.json().catch(() => ({}))) as { conversacion?: string; texto?: string; red?: string };
+  const body = (await req.json().catch(() => ({}))) as { conversacion?: string; texto?: string; red?: string; aclaraciones?: string };
+  const aclaraciones = String(body.aclaraciones ?? "").trim().slice(0, 4000);
   const texto = String(body.texto ?? "").trim().slice(0, 12000);
   if (!texto) return new Response("Mensaje vacío", { status: 400 });
   const red = redDe(body.red);
@@ -176,7 +184,7 @@ export async function POST(req: Request) {
     convId = String(data.id);
   }
   const { data: previos } = await db.from("gcd_mensajes").select("rol,texto").eq("conversacion_id", convId).order("id", { ascending: false }).limit(16);
-  await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "usuario", texto, red: red.id });
+  await db.from("gcd_mensajes").insert({ conversacion_id: convId, rol: "usuario", texto, red: red.id, aclaraciones: aclaraciones || null });
 
   // Lo que hay cargado: documentos y tablas (con sus columnas), para que el agente sepa qué consultar.
   const [{ data: docs }, { data: tabs }] = await Promise.all([
@@ -192,15 +200,20 @@ export async function POST(req: Request) {
     ? [...marcaTabla].map(([m, t]) => `- ${m}: ${docsListos.get(String(t.documento_id))?.nombre} · hoja «${t.hoja}» · ${t.filas} filas · columnas: ${(t.columnas as string[]).slice(0, 60).join(" | ")}`).join("\n")
     : "(no hay tablas)";
 
+  // Cada aclaración del equipo (una por línea, o por pregunta/frase) queda como fuente citable [E1], [E2]…
+  const puntosEquipo = aclaraciones
+    ? aclaraciones.split(/\n+|(?<=[?.!])\s+(?=[¿A-ZÁÉÍÓÚÑ])|,\s*(?=(?:y\s+)?(?:sab[ei]a?|sabe)\b)/i).map((p) => p.trim().replace(/^[-•*\d.)\s]+/, "")).filter((p) => p.length > 3).slice(0, 20)
+    : [];
   const historia: Contenido[] = (previos ?? []).reverse().map((m) => ({ role: m.rol === "asistente" ? "model" : "user", parts: [{ text: String(m.texto) }] }));
   while (historia.length && historia[0].role !== "user") historia.shift();
   const contenidos: Contenido[] = [
     ...historia,
-    { role: "user", parts: [{ text: `Formato de respuesta: ${red.nombre}. ${red.guia}\n\n<comentario>\n${texto}\n</comentario>` }] },
+    { role: "user", parts: [{ text: `Formato de respuesta: ${red.nombre}. ${red.guia}\n\n<comentario>\n${texto}\n</comentario>${puntosEquipo.length ? `\n\nACLARACIONES DEL EQUIPO (hechos que FEDEGÁN confirma; úselos y cítelos con su marca):\n${puntosEquipo.map((p, i) => `[E${i + 1}] ${p}`).join("\n")}` : ""}` }] },
   ];
   const sistema = `${SISTEMA}\n\nDOCUMENTOS CARGADOS\n${listaDocs}\n\nTABLAS (para consultar_tabla)\n${listaTablas}\n\nFecha de hoy: ${new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" })}.`;
 
   const reg = new Map<string, Registro>();
+  puntosEquipo.forEach((p, i) => reg.set(`E${i + 1}`, { tipo: "equipo", titulo: "Aclaración del equipo", cita: p }));
   const fragPorMarca = new Map<string, { documento_id: string; orden: number }>();
   let nD = 0;
   let nW = 0;
