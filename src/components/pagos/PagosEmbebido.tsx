@@ -39,24 +39,14 @@ export function PagosEmbebido({ embebible }: { embebible: boolean }) {
   }
   return (
     <div>
-    <div className={`${panel} border-t-2 border-t-[var(--fg-lime-500)] p-6 sm:p-8`}>
+    <div>
       <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--fg-lime-400)]">
         <LockKeyhole size={20} strokeWidth={1.6} />
       </span>
       <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
         Ingrese con su identificación de recaudador (NIT con dígito de verificación, sin guion ni espacio, o cédula) para diligenciar la planilla y pagar por PSE. En su primer ingreso, su clave es el mismo número de identificación.
       </p>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-5">
-      <BotonPse />
-      <a
-        href={pagosActual}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center justify-center gap-2 rounded-[0.25rem] bg-[var(--fg-lime-500)] px-6 py-3 text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#0a1a11] transition hover:brightness-110"
-      >
-        Pagar con PSE <ArrowUpRight size={16} />
-      </a>
-      </div>
+      <BotonPse className="mt-6" />
     </div>
     </div>
   );
