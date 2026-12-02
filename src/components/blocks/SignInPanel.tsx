@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { Building2, Sprout } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -64,27 +64,6 @@ export function SignInPanel({ entra, demo }: { entra: boolean; demo: boolean }) 
               <p className="text-xs text-[var(--text-faint)]">Falta registrar la aplicación en Azure y cargar sus credenciales en el servidor.</p>
             </>
           )}
-        </section>
-      </Card>
-
-      <Card hover={false} accent="92,205,134">
-        <section id="ganaderos" className={body}>
-          <div className="flex items-center gap-4">
-            <span className={iconBox}>
-              <Sprout size={21} />
-            </span>
-            <div className="flex flex-col items-start gap-1.5">
-              <Badge tone="lime">Próximamente</Badge>
-              <h2 className="text-xl font-bold leading-tight text-[var(--text)]">Ganaderos y aliados</h2>
-            </div>
-          </div>
-          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-            Registro e ingreso con correo, teléfono móvil o cuenta social para consultar trámites, recibir alertas y acceder a beneficios.
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <Button disabled>Ingresar</Button>
-            <Button variant="secondary" disabled>Crear cuenta</Button>
-          </div>
         </section>
       </Card>
     </div>
