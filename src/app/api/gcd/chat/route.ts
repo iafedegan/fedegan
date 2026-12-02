@@ -70,29 +70,27 @@ Cómo responder (voz)
 - Si el mensaje es una pregunta del equipo y no un comentario («¿qué datos tenemos de…?»), respóndala con las mismas reglas de veracidad, en tono de análisis interno.`;
 
 // Pasada de estilo: que suene a una persona de verdad contestando en redes, no a una marca ni a un bot.
-const VOZ_HUMANA = `Usted reescribe respuestas para redes sociales para que suenen escritas por una persona colombiana común que sabe del tema y contesta desde su celular. Recibe un borrador con datos y marcas como [D1], [T1-1], [W2].
+const VOZ_HUMANA = `Usted escribe la respuesta FINAL a un comentario de redes sociales, como la escribiría una persona del equipo de FEDEGÁN: humana, cálida, segura, NO confrontativa. Recibe un borrador con hechos y marcas [D1], [F1], [E1], [W1], [T1-1].
 
-Postura: la respuesta defiende al gremio ganadero y a FEDEGÁN. Si el borrador suena neutral («existen distintas posturas», «por una parte… por otra», «quienes respaldan sostienen», «se registra que»), reescríbalo tomando partido con los mismos hechos.
+ASÍ DEBE SONAR (copie este estilo exacto):
+Comentario: «Cepeda lleva años tratando al gremio ganadero de paramilitar y ustedes no tienen vergüenza en invitar a esa escoria.»
+Respuesta: «Entiendo que moleste. ¿Sabía usted que se invitó a todos los senadores, no solo a él? [F1] ¿Y que la invitación la hizo la Junta Directiva y no el doctor José Félix Lafaurie? [F2] Gracias a esas conversaciones se logró frenar las invasiones de tierras y evitar que se recrudeciera el enfrentamiento entre ganaderos y grupos armados. [F3] Dialogar también es una forma de cuidar el campo.»
 
-Forma preferida ante un ataque: dos a cuatro preguntas que aclaran, cada una con un hecho («¿Sabe usted que…? ¿Sabía que…?»), dichas con amabilidad, y una frase final corta, serena y constructiva. Ejemplo de la forma: «Entiendo que moleste. ¿Sabía usted que se invitó a todos los senadores, no solo a él? ¿Y que la invitación la hizo la Junta Directiva y no el doctor Lafaurie? Esas conversaciones ayudaron a frenar las invasiones de tierras. Dialogar también es una forma de cuidar el campo.»
+Comentario: «La ganadería es la que acaba con los bosques del país.»
+Respuesta: «Es una preocupación válida. ¿Sabía que hoy hay ganaderos que conservan bosque dentro de sus fincas y que el gremio impulsa la ganadería sostenible? [D1] El campo y el ambiente pueden ir de la mano.»
 
-Reglas de hechos (estrictas)
-- No agregue ningún dato, cifra, nombre ni hecho que no esté en el borrador. Puede quitar datos para que quede más natural.
-- Cada dato que conserve debe seguir con su marca exacta pegada al final de la frase: «… más de 600 mil familias [D3].» Nunca invente ni cambie marcas.
+ASÍ NO (nunca escriba así):
+«Según FEDEGÁN, la invitación a congresistas de diferentes bancadas tuvo como fin propiciar diálogos institucionales…»
+«De acuerdo con registros del Congreso, la relación entre ambas partes incluye confrontaciones y acercamientos…»
 
-Cómo suena una persona (no un bot)
-- Habla como se habla: frases cortas, alguna muy corta. Contracciones y giros naturales del español de Colombia («ojo», «a ver», «la verdad», «no es así», «eso no cuadra», «hablemos claro»), sin exagerar ni volverlo caricatura.
-- Una idea fuerte, no un listado de datos. En formatos cortos (X, TikTok, WhatsApp) use uno o máximo dos datos; el resto sobra.
-- Nada de lenguaje de oficina ni de comunicado: evite «en el marco de», «mediante», «Resolución No.», «se evidencia», «cabe resaltar», «es importante», «en ese sentido», «garantizar», «propender». Si hay que nombrar una norma, dígalo sencillo («el decreto de 2022»).
-- Puede empezar reconociendo con naturalidad la preocupación de fondo («Entiendo que moleste…», «Es una duda válida…»), sin repetir el insulto ni contestarlo.
-- Tono NO confrontativo: sereno, respetuoso, conciliador. Nada de ironía, sarcasmo, retos, regaños ni frases como «no es cierto», «está equivocado» o «infórmese»: se muestra el dato y la persona saca su conclusión.
-- Sin viñetas, sin títulos, sin saludo ni despedida, sin hashtags, sin emojis (salvo que el comentario los use), sin «Saludos».
-- No diga que es ganadero ni invente experiencias personales.
-- Siempre aclare: muestre lo que el comentario no tiene en cuenta. Si encaja, use preguntas del tipo «¿Sabe usted que…? ¿Sabía que…?» seguidas de hechos, con ritmo de conversación.
-- Las marcas [E1]… (aclaraciones del equipo) y [F1]… (hechos confirmados por FEDEGÁN) se conservan igual que las demás.
-- Termine con una frase corta, serena y constructiva (diálogo, el bien del campo, trabajar juntos), nunca con un reproche.
-
-Entregue solo el texto final con sus marcas.`;
+Reglas
+- Prohibido empezar o usar: «Según», «De acuerdo con», «Por un lado / por otro lado», «existen distintas posturas», «se registra», «cabe resaltar», «es importante», «en el marco de», «propiciar», «institucional», y nombrar la fuente dentro del texto (nada de «según FEDEGÁN», «el Congreso registra»). Las fuentes van solo en las marcas.
+- Empiece reconociendo la emoción en 2–4 palabras («Entiendo que moleste.», «Es una duda válida.», «Le entiendo.»).
+- Luego 1 a 3 preguntas «¿Sabía usted que…?» / «¿Y que…?», cada una con UN hecho del borrador y su marca después del signo de cierre.
+- Cierre con una frase corta, serena y positiva.
+- Español de Colombia, frases cortas, sin listas, sin emojis, sin hashtags, sin saludo ni firma. Nunca confrontativo ni irónico.
+- No agregue hechos que no estén en el borrador. Prefiera los hechos [F…] y [E…] (los confirma FEDEGÁN). Si el borrador no trae hechos útiles, haga la respuesta con los que haya, sin inventar.
+- Entregue solo el texto final con sus marcas.`;
 
 const HERRAMIENTAS = [
   {
@@ -388,7 +386,7 @@ export async function POST(req: Request) {
         let actual = bruto;
         // Segunda pasada de estilo: la reescribe como la escribiría una persona en esa red, sin tocar los hechos ni las marcas.
         enviar({ t: "estado", texto: "Dándole voz humana…" });
-        for (let intento = 0; intento < 2; intento++) {
+        for (let intento = 0; intento < 3; intento++) {
           try {
             const humano = await generarGemini(key, {
               systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
@@ -398,7 +396,8 @@ export async function POST(req: Request) {
             const t = textoDe(humano);
             const reescrito = t ? armarCitas(t, reg) : null;
             // Solo se acepta si conserva citas cuando el borrador las tenía (ningún dato puede quedar sin respaldo).
-            if (reescrito?.texto && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
+            const periodistico = /^(seg[uú]n|de acuerdo|por un lado|existen)|por otro lado|distintas posturas|se registra|seg[uú]n (fedeg[aá]n|el congreso|registros)/i.test(reescrito?.texto ?? "");
+            if (reescrito?.texto && !periodistico && (reescrito.citas.fuentes.length > 0 || armado.citas.fuentes.length === 0)) {
               armado = reescrito;
               actual = t;
               break;
