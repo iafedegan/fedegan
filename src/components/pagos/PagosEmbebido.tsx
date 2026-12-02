@@ -39,7 +39,6 @@ export function PagosEmbebido({ embebible }: { embebible: boolean }) {
   }
   return (
     <div>
-      <h2 className="mb-5 text-center font-[var(--font-display)] text-2xl font-bold text-[var(--text)] sm:text-3xl">Bienvenido al sistema de pago en línea</h2>
     <div className={`${panel} border-t-2 border-t-[var(--fg-lime-500)] p-6 sm:p-8`}>
       <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--fg-lime-400)]">
         <LockKeyhole size={20} strokeWidth={1.6} />

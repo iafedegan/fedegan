@@ -26,12 +26,15 @@ export default async function CuotaPage() {
         breadcrumbs={[{ label: "Zona de pagos", href: "/pagos" }, { label: "Cuota de fomento" }]}
         compact
       />
+      <Container className="pt-8 sm:pt-10">
+        <h2 className="text-center font-[var(--font-display)] text-2xl font-bold text-[var(--text)] sm:text-3xl">Bienvenido al sistema de pago en línea</h2>
+      </Container>
       <Container className="grid gap-8 py-8 sm:py-10 lg:grid-cols-2 lg:gap-14">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 lg:order-2">
           <PagosEmbebido embebible={embebible} />
         </div>
 
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-7 lg:order-1">
           <div>
             <p className="eyebrow">{ley.titulo}</p>
             <div className="mt-3 flex flex-col gap-3.5 leading-relaxed text-[var(--text-muted)]">
