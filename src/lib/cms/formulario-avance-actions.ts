@@ -1,23 +1,17 @@
 "use server";
 
-import { createHash, randomInt } from "node:crypto";
+import { createHash } from "node:crypto";
 import { adminDb } from "./client";
 import { SLUG_VALIDO, type Valor } from "./formulario-esquema";
 
-// Avance de un formulario guardado en el servidor, por correo: permite seguir en otro navegador o equipo. El correo no basta para
-// leerlo (cualquiera podría escribir el de un compañero): hace falta además un código personal que el sistema entrega a quien
-// empieza. En la base solo quedan el correo y el código «picados» (hash) y el avance.
+// Avance de un formulario guardado en el servidor, por correo: quien vuelve a escribir su correo retoma donde quedó, desde cualquier
+// navegador o equipo. En la base el correo queda «picado» (hash), no en claro.
 
-export type AvanceResultado = { ok: boolean; codigo?: string; valores?: Record<string, Valor>; error?: "codigo" | "datos" | "servidor" | "no_hay" };
+export type AvanceResultado = { ok: boolean; valores?: Record<string, Valor> | null };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_BYTES = 600_000;
-
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-const hCorreo = (email: string, slug: string) => sha(`${email.trim().toLowerCase()}|${slug}|${process.env.AUTH_SECRET ?? ""}`);
-const hCodigo = (codigo: string) => sha(`codigo|${codigo.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}|${process.env.AUTH_SECRET ?? ""}`);
-const nuevoCodigo = () => Array.from({ length: 8 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("").replace(/(.{4})/, "$1-");
+const hCorreo = (email: string, slug: string) => createHash("sha256").update(`${email.trim().toLowerCase()}|${slug}|${process.env.AUTH_SECRET ?? ""}`).digest("hex");
 
 async function formularioPublico(slug: string) {
   const db = adminDb();
@@ -25,44 +19,39 @@ async function formularioPublico(slug: string) {
   const { data } = await db.from("forms").select("id").eq("slug", slug).eq("status", "publicado").maybeSingle();
   return data ? db : null;
 }
+const correoDe = (v: unknown) => {
+  const e = String(v ?? "").trim().toLowerCase().slice(0, 120);
+  return EMAIL.test(e) ? e : "";
+};
 
-/** Guarda (o crea) el avance de este correo. La primera vez entrega el código personal; después hay que presentarlo. */
-export async function guardarAvance(input: { slug: string; email: string; codigo?: string; valores: Record<string, Valor> }): Promise<AvanceResultado> {
-  const email = String(input.email ?? "").trim().toLowerCase().slice(0, 120);
-  if (!EMAIL.test(email) || !input.valores || typeof input.valores !== "object") return { ok: false, error: "datos" };
-  const texto = JSON.stringify(input.valores);
-  if (texto.length > MAX_BYTES) return { ok: false, error: "datos" };
+/** Guarda (o actualiza) el avance de este correo. */
+export async function guardarAvance(input: { slug: string; email: string; valores: Record<string, Valor> }): Promise<AvanceResultado> {
+  const email = correoDe(input.email);
+  if (!email || !input.valores || typeof input.valores !== "object" || JSON.stringify(input.valores).length > MAX_BYTES) return { ok: false };
   const db = await formularioPublico(input.slug);
-  if (!db) return { ok: false, error: "servidor" };
-  const clave = hCorreo(email, input.slug);
-  const { data: actual, error: e1 } = await db.from("form_drafts").select("id,code_hash").eq("form_slug", input.slug).eq("email_hash", clave).maybeSingle();
-  if (e1) return { ok: false, error: "servidor" };
-  if (!actual) {
-    const codigo = nuevoCodigo();
-    const { error } = await db.from("form_drafts").insert({ form_slug: input.slug, email_hash: clave, code_hash: hCodigo(codigo), data: input.valores });
-    return error ? { ok: false, error: "servidor" } : { ok: true, codigo };
-  }
-  if (!input.codigo || hCodigo(input.codigo) !== actual.code_hash) return { ok: false, error: "codigo" };
-  const { error } = await db.from("form_drafts").update({ data: input.valores, updated_at: new Date().toISOString() }).eq("id", actual.id);
-  return error ? { ok: false, error: "servidor" } : { ok: true };
+  if (!db) return { ok: false };
+  const { error } = await db.from("form_drafts").upsert(
+    { form_slug: input.slug, email_hash: hCorreo(email, input.slug), code_hash: "", data: input.valores, updated_at: new Date().toISOString() },
+    { onConflict: "form_slug,email_hash" },
+  );
+  return { ok: !error };
 }
 
-/** Trae el avance de otro equipo: correo y código deben coincidir. El mensaje de error no dice cuál de los dos falló. */
-export async function recuperarAvance(input: { slug: string; email: string; codigo: string }): Promise<AvanceResultado> {
-  const email = String(input.email ?? "").trim().toLowerCase().slice(0, 120);
-  if (!EMAIL.test(email) || !input.codigo) return { ok: false, error: "datos" };
+/** Trae el avance de ese correo, si lo hay. */
+export async function recuperarAvance(input: { slug: string; email: string }): Promise<AvanceResultado> {
+  const email = correoDe(input.email);
+  if (!email) return { ok: false };
   const db = await formularioPublico(input.slug);
-  if (!db) return { ok: false, error: "servidor" };
-  const { data } = await db.from("form_drafts").select("code_hash,data").eq("form_slug", input.slug).eq("email_hash", hCorreo(email, input.slug)).maybeSingle();
-  if (!data || hCodigo(input.codigo) !== data.code_hash) return { ok: false, error: "no_hay" };
-  return { ok: true, valores: data.data as Record<string, Valor> };
+  if (!db) return { ok: false };
+  const { data } = await db.from("form_drafts").select("data").eq("form_slug", input.slug).eq("email_hash", hCorreo(email, input.slug)).maybeSingle();
+  return { ok: true, valores: (data?.data as Record<string, Valor> | undefined) ?? null };
 }
 
-/** Borra el avance guardado (al enviar el formulario o al empezar de nuevo). */
-export async function borrarAvance(input: { slug: string; email: string; codigo?: string }): Promise<AvanceResultado> {
-  const email = String(input.email ?? "").trim().toLowerCase().slice(0, 120);
+/** Borra el avance (al enviar el formulario). */
+export async function borrarAvance(input: { slug: string; email: string }): Promise<AvanceResultado> {
+  const email = correoDe(input.email);
   const db = await formularioPublico(input.slug);
-  if (!db || !EMAIL.test(email) || !input.codigo) return { ok: false, error: "datos" };
-  await db.from("form_drafts").delete().eq("form_slug", input.slug).eq("email_hash", hCorreo(email, input.slug)).eq("code_hash", hCodigo(input.codigo));
+  if (!db || !email) return { ok: false };
+  await db.from("form_drafts").delete().eq("form_slug", input.slug).eq("email_hash", hCorreo(email, input.slug));
   return { ok: true };
 }

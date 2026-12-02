@@ -212,7 +212,6 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
   const [pending, start] = useTransition();
   // Avance guardado en este navegador: se recupera al volver (reinicio del equipo, pestaña cerrada) y se borra al enviar.
   const clave = `fp-avance:${slug}`;
-  const [recuperado, setRecuperado] = useState(false);
   const cargado = useRef(false);
   useEffect(() => {
     if (preview) return;
@@ -220,7 +219,7 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
       const g = JSON.parse(localStorage.getItem(clave) ?? "null") as { v?: Record<string, Valor> } | null;
       // Leer el almacenamiento del navegador solo se puede hacer ya montado (en el servidor no existe).
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (g?.v && Object.keys(g.v).length) { setValores(g.v); setRecuperado(true); }
+      if (g?.v && Object.keys(g.v).length) setValores(g.v);
     } catch {}
     cargado.current = true;
   }, [clave, preview]);
@@ -234,43 +233,28 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
     }, 500);
     return () => window.clearTimeout(t);
   }, [valores, clave, preview, hecho]);
-  // Avance en el servidor, por correo: sirve para seguir en otro navegador o equipo con un código personal.
-  const claveCodigo = `fp-codigo:${slug}`;
-  const [codigo, setCodigo] = useState("");
-  const [nube, setNube] = useState<"" | "ok" | "codigo">("");
-  const [otro, setOtro] = useState({ abierto: false, correo: "", codigo: "", msg: "", ocupado: false });
+  // Avance en el servidor, por correo: al escribir su correo, quien ya había empezado retoma donde quedó (en cualquier navegador).
   const correoCampo = base.campos.find((c) => c.tipo === "correo")?.id;
   const correo = correoCampo && typeof valores[correoCampo] === "string" ? (valores[correoCampo] as string).trim().toLowerCase() : "";
   const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo);
+  const [revisado, setRevisado] = useState("");
   useEffect(() => {
-    if (preview) return;
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCodigo(localStorage.getItem(claveCodigo) ?? "");
-    } catch {}
-  }, [claveCodigo, preview]);
-  useEffect(() => {
-    if (preview || hecho || !cargado.current || !correoValido || nube === "codigo") return;
+    if (preview || hecho || !cargado.current || !correoValido || revisado === correo) return;
     const t = window.setTimeout(async () => {
-      const r = await guardarAvance({ slug, email: correo, codigo: codigo || undefined, valores }).catch(() => null);
-      if (!r) return;
-      if (r.ok) {
-        setNube("ok");
-        if (r.codigo) { setCodigo(r.codigo); try { localStorage.setItem(claveCodigo, r.codigo); } catch {} }
-      } else if (r.error === "codigo") setNube("codigo");
-    }, 3000);
+      const r = await recuperarAvance({ slug, email: correo }).catch(() => null);
+      if (r?.ok && r.valores && Object.keys(r.valores).length) {
+        // Solo se retoma si lo escrito hasta ahora es poco (nombre y correo): así nunca se pisa lo que alguien ya está llenando.
+        setValores((p) => (Object.keys(p).filter((k) => k !== correoCampo).length <= 2 ? { ...r.valores!, ...(correoCampo ? { [correoCampo]: correo } : {}) } : p));
+      }
+      setRevisado(correo);
+    }, 700);
     return () => window.clearTimeout(t);
-  }, [valores, correo, correoValido, codigo, slug, preview, hecho, nube, claveCodigo]);
-  const continuarDesdeOtro = async () => {
-    setOtro((o) => ({ ...o, ocupado: true, msg: "" }));
-    const r = await recuperarAvance({ slug, email: otro.correo, codigo: otro.codigo }).catch(() => null);
-    if (r?.ok && r.valores) {
-      setValores(r.valores); setCodigo(otro.codigo.trim().toUpperCase()); setNube("ok"); setRecuperado(true);
-      try { localStorage.setItem(claveCodigo, otro.codigo.trim().toUpperCase()); } catch {}
-      setOtro({ abierto: false, correo: "", codigo: "", msg: "", ocupado: false });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else setOtro((o) => ({ ...o, ocupado: false, msg: "No encontramos un avance con ese correo y ese código. Revíselos e intente de nuevo." }));
-  };
+  }, [correo, correoValido, revisado, slug, preview, hecho, correoCampo]);
+  useEffect(() => {
+    if (preview || hecho || !correoValido || revisado !== correo) return;
+    const t = window.setTimeout(() => { void guardarAvance({ slug, email: correo, valores }).catch(() => {}); }, 2000);
+    return () => window.clearTimeout(t);
+  }, [valores, correo, correoValido, revisado, slug, preview, hecho]);
   const esquema = aplicarCatalogo(base, mapas, valores);
   const ver = visibles(esquema.campos, valores);
   const poner = (id: string, v: Valor) =>
@@ -398,8 +382,8 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
         start(async () => {
           const r = await enviarFormulario(fd);
           if (r.ok) {
-            try { localStorage.removeItem(clave); localStorage.removeItem(claveCodigo); } catch {}
-            if (correoValido && codigo) void borrarAvance({ slug, email: correo, codigo });
+            try { localStorage.removeItem(clave); } catch {}
+            if (correoValido) void borrarAvance({ slug, email: correo });
             setHecho(true);
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else setError(r.error ?? "No se pudo enviar. Intente de nuevo.");
@@ -408,32 +392,6 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
     >
       <input type="hidden" name="slug" value={slug} />
       <div aria-hidden style={{ position: "absolute", left: "-9999px" }}><label>Sitio web <input name="sitio_web" tabIndex={-1} autoComplete="off" /></label></div>
-
-      {recuperado && (
-        <div className="fp-seccion flex flex-wrap items-center justify-between gap-3 !py-3 text-sm" role="status">
-          <span><b>Recuperamos su avance.</b> Se guarda solo mientras usted responde.</span>
-          <button type="button" className="fp-enlace" onClick={() => { try { localStorage.removeItem(clave); localStorage.removeItem(claveCodigo); } catch {} if (correoValido && codigo) void borrarAvance({ slug, email: correo, codigo }); setValores({}); setCodigo(""); setNube(""); setRecuperado(false); window.scrollTo({ top: 0 }); }}>Empezar de nuevo</button>
-        </div>
-      )}
-
-      {nube === "codigo" && (
-        <div className="fp-seccion !py-3 text-sm" role="alert">
-          Ese correo ya tiene un avance guardado en otro equipo. Para no sobrescribirlo, use «Ya empecé en otro equipo» (abajo) con su código.
-        </div>
-      )}
-      {!hecho && !preview && (
-        <div className="fp-seccion !py-3 text-sm">
-          <button type="button" className="fp-enlace" onClick={() => setOtro((o) => ({ ...o, abierto: !o.abierto }))}>Ya empecé en otro equipo</button>
-          {otro.abierto && (
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className="flex min-w-[14rem] flex-1 flex-col gap-1">Correo institucional<input type="email" className="fp-in" value={otro.correo} onChange={(e) => setOtro({ ...otro, correo: e.target.value })} /></label>
-              <label className="flex w-44 flex-col gap-1">Código<input className="fp-in uppercase" maxLength={9} placeholder="XXXX-XXXX" value={otro.codigo} onChange={(e) => setOtro({ ...otro, codigo: e.target.value })} /></label>
-              <button type="button" className="fp-boton-sec" disabled={otro.ocupado} onClick={continuarDesdeOtro}>{otro.ocupado ? "Buscando…" : "Continuar"}</button>
-              {otro.msg && <p className="w-full text-[#b3261e]">{otro.msg}</p>}
-            </div>
-          )}
-        </div>
-      )}
 
       {obligatorias.length > 0 && (
         <div className="fp-progreso" aria-live="polite">
@@ -470,7 +428,6 @@ export function FormularioPublico({ slug, esquema: base, preview = false, mapas 
             {pending ? <Loader2 size={19} className="animate-spin" aria-hidden /> : <Send size={19} aria-hidden />} {pending ? "Enviando…" : "Enviar respuestas"}
           </button>
           <p className="fp-legal">Sus respuestas llegan solo al equipo de FEDEGÁN que creó este formulario.</p>
-          {codigo && nube !== "codigo" && <p className="fp-legal">Para continuar en otro equipo use su correo y este código: <b className="tracking-widest">{codigo}</b></p>}
         </div>
       )}
     </form>
