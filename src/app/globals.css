@@ -2740,7 +2740,7 @@ footer[data-region="footer"] .text-white\/65, footer[data-region="footer"] [clas
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot.is-active::after { background: #10240f; }
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot:hover { filter: brightness(1.08); }
 /* Logo de PSE dentro de la píldora de «Zona de pagos» del índice lateral. */
-.sw-rail .sw-item[data-id="pagos"] > .sw-dot::before { content: ""; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: url(/brand/pse-logo.png) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
+.sw-rail .sw-item[data-id="pagos"] > .sw-dot::before { content: ""; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: url(/brand/pse-logo.png) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
 
 /* Páginas editoriales en tono oscuro (p. ej. Zona de pagos): fondo verde oscuro de la marca, no negro. */
 html[data-theme="esmeralda"]:has(.mx-hero) { background: #0a1c12; --bg: #0a1c12; --bg-muted: #0d2418; --bg-sunken: #0b1f15; --surface-solid: #10291b; --card-a: #12301f; --card-b: #0a1c12; }
