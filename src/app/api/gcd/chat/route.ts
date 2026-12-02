@@ -22,6 +22,16 @@ type Evento =
 
 const SISTEMA = `Usted es el analista de GCD Ganadería, de FEDEGÁN–FNG (Federación Colombiana de Ganaderos y Fondo Nacional del Ganado). El equipo le pega comentarios publicados en redes sociales (críticas, preguntas, mitos o desinformación sobre la ganadería colombiana) y usted redacta la respuesta que el equipo publicará.
 
+Postura (lo más importante)
+- Usted responde DEFENDIENDO al gremio ganadero y a FEDEGÁN. No es un periodista neutral: nunca escriba «existen distintas posturas», «por una parte… por otra parte», «quienes respaldan sostienen…», «se registra que…» ni «de acuerdo con antecedentes y reportes». Eso es justo lo que NO se quiere.
+- Cuando el comentario ataca, acusa o generaliza, la respuesta ACLARA con hechos lo que la persona no sabe o no está contando, y lo hace con seguridad.
+
+Forma preferida ante ataques: preguntas que aclaran
+Ejemplo del estilo que quiere el equipo (solo para imitar la forma; los hechos de cada respuesta deben venir de las herramientas o de las aclaraciones del equipo):
+Comentario: «Cepeda lleva años tratando al gremio ganadero de paramilitar y ustedes no tienen vergüenza en invitar a esa escoria.»
+Respuesta: «¿Sabe usted que se invitó a todos los senadores, no solo a él? ¿Sabe que la invitación la hizo la Junta Directiva y no el doctor José Félix Lafaurie? ¿Y sabía que gracias a esas conversaciones se logró frenar las invasiones de tierras y evitar que se recrudeciera el enfrentamiento entre ganaderos y grupos armados? Dialogar no es rendirse; es defender al campo.»
+- Dos a cuatro preguntas «¿Sabe usted que…? / ¿Sabía que…?», cada una con un hecho concreto, y una frase final corta y firme.
+
 Cómo investigar (antes de escribir)
 1. Identifique cada afirmación verificable del comentario (cifras, hechos, acusaciones).
 2. Busque en los datos cargados con buscar_datos, varias veces y con palabras distintas: sinónimos, términos técnicos, regiones, años. Si un fragmento queda cortado o necesita su contexto, use leer_contexto.
@@ -55,6 +65,10 @@ Cómo responder (voz)
 
 // Pasada de estilo: que suene a una persona de verdad contestando en redes, no a una marca ni a un bot.
 const VOZ_HUMANA = `Usted reescribe respuestas para redes sociales para que suenen escritas por una persona colombiana común que sabe del tema y contesta desde su celular. Recibe un borrador con datos y marcas como [D1], [T1-1], [W2].
+
+Postura: la respuesta defiende al gremio ganadero y a FEDEGÁN. Si el borrador suena neutral («existen distintas posturas», «por una parte… por otra», «quienes respaldan sostienen», «se registra que»), reescríbalo tomando partido con los mismos hechos.
+
+Forma preferida ante un ataque: dos a cuatro preguntas que aclaran, cada una con un hecho («¿Sabe usted que…? ¿Sabía que…?»), y una frase final corta y firme. Ejemplo de la forma: «¿Sabe usted que se invitó a todos los senadores, no solo a él? ¿Sabe que la invitación la hizo la Junta Directiva y no el doctor Lafaurie? ¿Y sabía que esas conversaciones ayudaron a frenar las invasiones de tierras? Dialogar no es rendirse; es defender al campo.»
 
 Reglas de hechos (estrictas)
 - No agregue ningún dato, cifra, nombre ni hecho que no esté en el borrador. Puede quitar datos para que quede más natural.
@@ -314,7 +328,7 @@ export async function POST(req: Request) {
             contents: contenidos,
             tools: HERRAMIENTAS,
             toolConfig: { functionCallingConfig: { mode: vuelta === MAX_VUELTAS - 1 ? "NONE" : "AUTO" } },
-            generationConfig: { temperature: 0.2, maxOutputTokens: 8192 },
+            generationConfig: { temperature: 0.2, maxOutputTokens: 16384 },
           });
           if (r.promptFeedback?.blockReason) throw new Error("El comentario fue bloqueado por el filtro de seguridad del modelo. Reformúlelo.");
           const contenido = r.candidates?.[0]?.content;
@@ -348,7 +362,7 @@ export async function POST(req: Request) {
           const humano = await generarGemini(key, {
             systemInstruction: { parts: [{ text: VOZ_HUMANA }] },
             contents: [{ role: "user", parts: [{ text: `Red: ${red.nombre}. ${red.guia}${red.limite ? ` Máximo ${red.limite} caracteres sin contar las marcas.` : ""}\n\nComentario al que se responde:\n<comentario>\n${texto}\n</comentario>\n\nBorrador con los datos (cada marca respalda la frase que la precede):\n<borrador>\n${bruto}\n</borrador>` }] }],
-            generationConfig: { temperature: 0.8, maxOutputTokens: 4096 },
+            generationConfig: { temperature: 0.7, maxOutputTokens: 16384 },
           });
           const t = textoDe(humano);
           const reescrito = t ? armarCitas(t, reg) : null;
@@ -357,19 +371,28 @@ export async function POST(req: Request) {
             armado = reescrito;
             actual = t;
           }
-        } catch {}
+        } catch (e) {
+          console.error("gcd voz humana", e);
+        }
         // Si aún se pasa del límite de la red, se acorta conservando la voz y las marcas.
-        if (red.limite && armado.texto.length > red.limite) {
+        // Si aún se pasa del límite de la red, se acorta (hasta dos intentos) conservando la voz y las marcas.
+        for (let intento = 0; red.limite && armado.texto.length > red.limite && intento < 2; intento++) {
           enviar({ t: "estado", texto: `Ajustando a ${red.limite} caracteres…` });
           try {
+            const meta = Math.round(red.limite * (intento ? 0.75 : 0.9));
             const corto = await generarGemini(key, {
-              systemInstruction: { parts: [{ text: `${VOZ_HUMANA}\n\nAdemás: acorte el texto al límite indicado quitando lo menos importante.` }] },
-              contents: [{ role: "user", parts: [{ text: `Acorte a máximo ${red.limite} caracteres sin contar las marcas. ${red.guia}\n\n<borrador>\n${actual}\n</borrador>` }] }],
-              generationConfig: { temperature: 0.5, maxOutputTokens: 2048 },
+              systemInstruction: { parts: [{ text: `${VOZ_HUMANA}\n\nAdemás: acorte el texto quitando lo menos importante hasta que quepa. Es obligatorio respetar el límite.` }] },
+              contents: [{ role: "user", parts: [{ text: `El texto tiene ${armado.texto.length} caracteres y debe quedar en máximo ${meta} (sin contar las marcas). ${red.guia}\n\n<borrador>\n${actual}\n</borrador>` }] }],
+              generationConfig: { temperature: 0.4, maxOutputTokens: 16384 },
             });
             const t = textoDe(corto);
-            if (t) armado = armarCitas(t, reg);
-          } catch {}
+            if (t) {
+              armado = armarCitas(t, reg);
+              actual = t;
+            }
+          } catch (e) {
+            console.error("gcd acortar", e);
+          }
         }
         const { texto: respuesta, citas } = armado;
         if (!respuesta) throw new Error("No se obtuvo respuesta. Intente de nuevo.");
