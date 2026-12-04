@@ -16,7 +16,7 @@ export default async function GcdDocumentosPage() {
       <header>
         <p className="ad-eyebrow">GCD Ganadería</p>
         <h1 className="text-3xl font-bold sm:text-4xl">Documentos y datos</h1>
-        <p className="mt-1.5 max-w-3xl text-[#5d6e65]">Lo que cargue aquí es la base de conocimiento del chat. Cada archivo se parte en fragmentos con búsqueda semántica y por palabras, y las hojas de Excel/CSV quedan como tablas para cálculos exactos (sumas, promedios, filtros). El chat responde solo con esto y con fuentes oficiales, y cita cada dato. Formatos: Excel (.xlsx), CSV, PDF, Word (.docx), JSON y texto. Una base de datos (.db, Access) se exporta primero a Excel o CSV.</p>
+        <p className="mt-1.5 max-w-3xl text-[#5d6e65]">Lo que cargue aquí es la base de conocimiento del chat. Cada archivo se parte en fragmentos con búsqueda semántica y por palabras, y las hojas de Excel/CSV quedan como tablas para cálculos exactos (sumas, promedios, filtros). El chat responde solo con esto y con fuentes oficiales, y cita cada dato. Formatos: Excel (.xlsx), CSV, PDF, Word (.docx), PowerPoint (.pptx), JSON y texto. Una base de datos (.db, Access) se exporta primero a Excel o CSV.</p>
       </header>
       <GcdHechos inicial={String((hechos?.value as { texto?: string } | null)?.texto ?? "")} />
       <GcdDocumentos documentos={(data ?? []) as DocumentoGcd[]} />

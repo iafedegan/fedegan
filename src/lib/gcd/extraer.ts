@@ -9,7 +9,7 @@ export type Fragmento = { titulo: string; contenido: string };
 export type Tabla = { hoja: string; columnas: string[]; filas: Record<string, string | number | boolean>[] };
 export type Extraccion = { fragmentos: Fragmento[]; tablas: Tabla[] };
 
-export const TIPOS_ACEPTADOS = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pdf";
+export const TIPOS_ACEPTADOS = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pptx,.pdf";
 const FILAS_POR_FRAGMENTO = 40;
 const CARACTERES_POR_FRAGMENTO = 1800;
 
@@ -121,6 +121,33 @@ function textoAFragmentos(nombre: string, texto: string): Fragmento[] {
   return out;
 }
 
+/** PowerPoint: el texto de cada diapositiva (y sus notas del orador), en orden; cada una se cita por su número. */
+async function pptxAFragmentos(nombre: string, buf: Buffer): Promise<Fragmento[]> {
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(buf);
+  const entidades: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const leerXml = async (ruta: string) => {
+    const xml = (await zip.file(ruta)?.async("string")) ?? "";
+    return xml
+      .split("</a:p>")
+      .map((p) => [...p.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join("").replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => entidades[e]).trim())
+      .filter((l) => l && !/^\d{1,3}$/.test(l))
+      .join("\n");
+  };
+  const numero = (r: string) => Number(r.match(/(\d+)\.xml$/)?.[1] ?? 0);
+  const diapositivas = Object.keys(zip.files).filter((r) => /^ppt\/slides\/slide\d+\.xml$/.test(r)).sort((a, b) => numero(a) - numero(b));
+  const out: Fragmento[] = [];
+  for (const ruta of diapositivas) {
+    const rels = (await zip.file(ruta.replace("slides/", "slides/_rels/") + ".rels")?.async("string")) ?? "";
+    const nota = rels.match(/notesSlide\d+\.xml/)?.[0];
+    const texto = await leerXml(ruta);
+    const notas = nota ? await leerXml(`ppt/notesSlides/${nota}`) : "";
+    const todo = [texto, notas && `Notas: ${notas}`].filter(Boolean).join("\n");
+    for (let i = 0; i < todo.length; i += CARACTERES_POR_FRAGMENTO) out.push({ titulo: `${nombre} · diapositiva ${numero(ruta)}`, contenido: todo.slice(i, i + CARACTERES_POR_FRAGMENTO) });
+  }
+  return out;
+}
+
 /** El PDF lo transcribe Gemini una sola vez (texto fiel, con marcas de página); después se busca como cualquier texto. */
 async function pdfATexto(buf: Buffer): Promise<string> {
   if (buf.length > 19 * 1024 * 1024) throw new Error("El PDF pasa de 19 MB: divídalo en partes más pequeñas.");
@@ -177,7 +204,8 @@ export async function extraer(nombre: string, buf: Buffer): Promise<Extraccion> 
     const { value } = await mammoth.extractRawText({ buffer: buf });
     return { fragmentos: textoAFragmentos(nombre, value), tablas: [] };
   }
+  if (e === "pptx") return { fragmentos: await pptxAFragmentos(nombre, buf), tablas: [] };
   if (e === "pdf") return { fragmentos: textoAFragmentos(nombre, await pdfATexto(buf)), tablas: [] };
   if (["txt", "md", "sql"].includes(e)) return { fragmentos: textoAFragmentos(nombre, buf.toString("utf8")), tablas: [] };
-  throw new Error(`Formato .${e} no admitido. Use Excel (.xlsx), CSV, PDF, Word (.docx), JSON o texto. Una base de datos (.db) se exporta a CSV o Excel.`);
+  throw new Error(`Formato .${e} no admitido. Use Excel (.xlsx), CSV, PDF, Word (.docx), PowerPoint (.pptx), JSON o texto. Una base de datos (.db) se exporta a CSV o Excel.`);
 }

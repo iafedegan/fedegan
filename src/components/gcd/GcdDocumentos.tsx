@@ -7,7 +7,7 @@ import { borrarDocumentoGcd, prepararSubidaGcd } from "@/lib/gcd/admin-actions";
 
 export type DocumentoGcd = { id: string; nombre: string; tipo: string; tamano: number; descripcion: string | null; estado: string; error: string | null; fragmentos: number; caracteres: number; filas: number; semantica: boolean; subido_por: string | null; created_at: string };
 
-const ACEPTA = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pdf";
+const ACEPTA = ".xlsx,.csv,.tsv,.txt,.md,.json,.sql,.docx,.pptx,.pdf";
 const peso = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const ESTADO: Record<string, [string, string]> = {
   listo: ["Listo para el chat", "ad-pill-ok"],
