@@ -30,7 +30,6 @@ Se configuran en Vercel → Settings → Environment Variables (Production) y, p
 | `CONTEXTO_API_URL`, `CONTEXTO_API_KEY` | Sí* | API de CONtexto (*o guardar la clave desde `/admin/apis`) |
 | `CRON_SECRET` | Sí | Protege la tarea diaria de publicación programada |
 | `AUTH_MICROSOFT_ENTRA_ID_ID`, `_SECRET`, `_ISSUER` | Para Azure real | Registro de la aplicación en Entra ID |
-| `AUTH_DEMO_MODE` | **Quitar en producción** | Permite entrar con cuentas de ejemplo |
 | `NEXT_PUBLIC_GTM_ID` | Para analítica | Contenedor de GTM |
 | Otras opcionales | No | Ver `.env.example` |
 

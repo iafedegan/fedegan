@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FileCheck2, GraduationCap, Mail, Newspaper, Tv } from "lucide-react";
-import { auth, demoEnabled, entraConfigured } from "@/auth";
+import { auth } from "@/auth";
 import { appsForRoles } from "@/lib/access";
 import { Container } from "@/components/ui/Container";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -48,7 +48,6 @@ export default async function MiFedeganPage() {
               {session.user.email && <p className="truncate text-xs text-[var(--text-muted)]">{session.user.email}</p>}
             </div>
           </div>
-          {demoEnabled && !entraConfigured && <span className="mx-kicker self-start">Sesión de demostración</span>}
           <div>
             <p className="mb-2 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[var(--text-faint)]">Su perfil</p>
             <ul className="flex flex-wrap gap-1.5">

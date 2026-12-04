@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Database, ExternalLink, FolderArchive, GraduationCap, KeyRound, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
-import { auth, demoEnabled, entraConfigured } from "@/auth";
+import { auth, entraConfigured } from "@/auth";
 import { ROLES, hasAnyRole } from "@/lib/access";
 import { ApiKeyForm, ApiTestButton } from "@/components/admin/ApiForms";
 import { ConfigNotice } from "@/components/admin/ConfigNotice";
@@ -194,13 +194,7 @@ export default async function ApisPage() {
           </div>
           <ul className="flex flex-col gap-1.5 text-sm">
             <li className="flex items-center gap-2">{dot(entraConfigured)} Azure conectado <span className="text-[#8a978f]">({entraConfigured ? "activo" : "pendiente de configurar"})</span></li>
-            <li className="flex items-center gap-2">{dot(!demoEnabled)} Modo demostración <span className="text-[#8a978f]">({demoEnabled ? "ACTIVO: cuentas de ejemplo" : "desactivado"})</span></li>
           </ul>
-          {demoEnabled && (
-            <p className="rounded-xl bg-[#f7edcf] px-3.5 py-2.5 text-sm text-[#6d5412]">
-              El modo demostración permite entrar con cuentas ficticias. Desactive <code className="font-mono text-[0.8rem]">AUTH_DEMO_MODE</code> cuando se conecte Azure.
-            </p>
-          )}
           <p className="text-xs text-[#8a978f]">Se configura con las variables AUTH_MICROSOFT_ENTRA_ID_* en Vercel.</p>
         </section>
       </div>

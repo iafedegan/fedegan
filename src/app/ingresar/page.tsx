@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HelpCircle, Lock, ShieldCheck } from "lucide-react";
-import { auth, demoEnabled, entraConfigured } from "@/auth";
+import { auth, entraConfigured } from "@/auth";
 import { destinoTrasIngresar } from "@/lib/access";
 import { Container } from "@/components/ui/Container";
 import { SignInPanel } from "@/components/blocks/SignInPanel";
@@ -47,7 +47,7 @@ export default async function IngresarPage({ searchParams }: { searchParams: Pro
             </li>
           </ul>
         </div>
-        <SignInPanel entra={entraConfigured} demo={demoEnabled} />
+        <SignInPanel entra={entraConfigured} />
       </Container>
     </section>
     </>

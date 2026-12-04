@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { Building2, MessagesSquare } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 
 const body = "flex flex-col gap-3 p-5 sm:p-6";
+const campo = "w-full rounded-[var(--radius-md)] border border-[var(--border,#d8ded3)] bg-white px-4 py-3 text-base text-[#16251b] outline-none focus:border-[#2c6a14]";
 const iconBox =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[rgba(var(--acc-rgb),0.5)] bg-[rgba(var(--acc-rgb),0.12)] text-[rgb(var(--acc-rgb))]";
 
@@ -22,8 +23,21 @@ function MicrosoftMark() {
   );
 }
 
-export function SignInPanel({ entra, demo }: { entra: boolean; demo: boolean }) {
+export function SignInPanel({ entra }: { entra: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function entrar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setBusy(true);
+    setError("");
+    const r = await signIn("admin", { email: String(fd.get("email")), password: String(fd.get("password")), redirect: false });
+    if (r?.error) {
+      setError("Correo o contraseña incorrectos. Tras cinco intentos se bloquea 10 minutos.");
+      setBusy(false);
+    } else window.location.assign("/ingresar");
+  }
 
   async function go() {
     setBusy(true);
@@ -40,29 +54,23 @@ export function SignInPanel({ entra, demo }: { entra: boolean; demo: boolean }) 
               <Building2 size={21} />
             </span>
             <div className="flex flex-col items-start gap-1.5">
-              <Badge tone={entra ? "green" : "lime"}>{entra ? "Disponible" : demo ? "Demostración" : "Pendiente de configurar"}</Badge>
+              <Badge tone="green">Acceso con contraseña</Badge>
               <h2 className="text-xl font-bold leading-tight text-[var(--text)]">Funcionarios FEDEGÁN</h2>
             </div>
           </div>
           <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-            Cuenta institucional de Microsoft. Al ingresar pasará directo al panel del portal si su perfil lo permite; si no, a sus aplicaciones.
+            Ingrese con su cuenta de funcionario. Al ingresar pasará directo al panel del portal si su perfil lo permite; si no, a sus aplicaciones.
           </p>
-          {entra ? (
+          <form onSubmit={entrar} className="flex flex-col gap-2.5">
+            <input name="email" type="email" required autoComplete="username" placeholder="Correo institucional" aria-label="Correo institucional" className={campo} />
+            <input name="password" type="password" required autoComplete="current-password" placeholder="Contraseña" aria-label="Contraseña" className={campo} />
+            {error && <p role="alert" className="text-sm font-semibold text-[#c0392b]">{error}</p>}
+            <Button type="submit" disabled={busy} className="w-full">{busy ? "Ingresando…" : "Ingresar"}</Button>
+          </form>
+          {entra && (
             <Button disabled={busy} onClick={go} className="w-full">
               <MicrosoftMark /> Ingresar con cuenta institucional
             </Button>
-          ) : demo ? (
-            <>
-              <Button href="/ingresar/cuenta" className="w-full">
-                <MicrosoftMark /> Ingresar con cuenta institucional
-              </Button>
-              <p className="text-xs text-[var(--text-faint)]">Ingreso simulado con cuentas de ejemplo, mientras se conecta Azure.</p>
-            </>
-          ) : (
-            <>
-              <Button disabled className="w-full">Ingresar con cuenta institucional</Button>
-              <p className="text-xs text-[var(--text-faint)]">Falta registrar la aplicación en Azure y cargar sus credenciales en el servidor.</p>
-            </>
           )}
         </section>
       </Card>

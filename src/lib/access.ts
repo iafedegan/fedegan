@@ -43,11 +43,3 @@ export function hasAnyRole(roles: string[] | undefined, allowed: string[]) {
   const set = new Set(roles ?? []);
   return allowed.some((r) => set.has(r));
 }
-
-// Cuentas ficticias de la demostración (no existen en Azure ni piden contraseña).
-export const demoProfiles = [
-  { id: "funcionario", nombre: "Laura Gómez", email: "laura.gomez@fedegan.org.co", cargo: "Analista de Tecnología", roles: [ROLES.funcionario] },
-  { id: "editor-contexto", nombre: "Carlos Rojas", email: "carlos.rojas@fedegan.org.co", cargo: "Editor de CONtexto Ganadero", roles: [ROLES.funcionario, ROLES.contextoEditor] },
-  { id: "admin-portal", nombre: "Andrea Pardo", email: "andrea.pardo@fedegan.org.co", cargo: "Administradora del portal", roles: [ROLES.funcionario, ROLES.portalAdmin] },
-  { id: "superadmin", nombre: "Equipo de Tecnología", email: "tecnologia@fedegan.org.co", cargo: "Superadministrador", roles: [ROLES.funcionario, ROLES.portalAdmin, ROLES.contextoAdmin] },
-] as const;
