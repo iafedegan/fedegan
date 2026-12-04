@@ -19,11 +19,11 @@ const preguntar = (q) => new Promise((ok) => {
   oculto = true;
 });
 
-const clave = await preguntar("Contraseña nueva (mínimo 12 caracteres): ");
+const clave = await preguntar("Contraseña nueva (mínimo 8 caracteres): ");
 const repetida = await preguntar("Repítala: ");
 rl.close();
-if (clave.length < 12 || clave !== repetida) {
-  console.error(clave.length < 12 ? "Muy corta." : "No coinciden.");
+if (clave.length < 8 || clave !== repetida) {
+  console.error(clave.length < 8 ? "Muy corta." : "No coinciden.");
   process.exit(1);
 }
 const sal = randomBytes(16);
