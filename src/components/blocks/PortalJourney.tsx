@@ -78,7 +78,7 @@ export async function getJourneyScenes(): Promise<JourneyScene[]> {
     tags: ["Cuota de fomento", "Planilla", "Biológico"],
     href: "/pagos",
     subs: [
-      { label: "Cuota de fomento · Carne o Leche", href: "/pagos/cuota" },
+      { label: "Cuota de fomento · Carne o Leche", href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" },
       { label: "Recaudo biológico", href: "/pagos/biologico" },
     ],
     accent: "92,205,134",
