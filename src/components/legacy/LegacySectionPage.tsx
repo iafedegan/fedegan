@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { RecaudoCfgl } from "@/components/pagos/RecaudoCfgl";
+import { PagueAquiPse, RecaudoCfgl } from "@/components/pagos/RecaudoCfgl";
 import { LegacyContent } from "@/components/legacy/LegacyContent";
 import { QuickRail } from "@/components/blocks/Accesos";
 import { NavTree, type NavItem } from "@/components/legacy/NavTree";
@@ -285,6 +285,7 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
           </article>
 
           <aside className="doc-side" aria-label="Más información">
+            {key === "recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" && <PagueAquiPse />}
             {verMenu && (
               <nav aria-label={`Menú de ${section.label}`} className="sd-card hidden lg:block sx-menu sx-lat">
                 <Link href={`/seccion/${slug}`} className="sx-menu-t">{section.label}</Link>
