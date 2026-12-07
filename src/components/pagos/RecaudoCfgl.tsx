@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { FechasLimite } from "@/components/pagos/FechasLimite";
 import { InstructivosDesplegables } from "@/components/pagos/InstructivoTabs";
-import { importante, ley } from "@/content/pagos";
+import { ley } from "@/content/pagos";
 
 // Página «Recaudo de la Cuota de Fomento Ganadero y Lechero» (sección FNG), con la misma estructura de la del portal
 // actual: obligación legal, instructivos de pago (leche y carne), fechas límite 2026 y el botón «Pague aquí» por PSE.
@@ -12,16 +12,12 @@ const avisos = [
   { src: "/accesos/aviso-cuota.webp", alt: "Aviso importante sobre la cuota 2026", href: "https://storage.googleapis.com/static-fedegan/recaudo_cfgl/aviso_cuota_fgl-2026.jpg", w: 960, h: 1690, t: "Aviso sobre la cuota 2026" },
 ];
 
-/** Botón «Pague aquí» por PSE, para la barra lateral de la página. */
+/** Botón «Pague aquí» con el logo de PSE (el mismo del portal actual), para la barra lateral de la página. */
 export function PagueAquiPse() {
   return (
-    <div className="sd-card flex flex-col items-center gap-4 p-5 text-center">
-              <span className="text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[var(--text-faint)]">PSE · Pagos Seguros en Línea</span>
-              <Link href="/pagos/cuota" className="inline-flex w-full items-center justify-center gap-2 rounded-[0.25rem] bg-[var(--fg-green-900,#14391c)] px-6 py-4 text-lg font-bold uppercase tracking-wide text-white transition hover:brightness-110">
-                Pague aquí <ArrowUpRight size={18} />
-              </Link>
-              <p className="flex items-start gap-2 text-left text-sm text-[var(--text-muted)]"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--fg-lime-400)]" /> {importante}</p>
-            </div>
+    <Link href="/pagos/cuota" aria-label="Pague aquí con PSE – Pagos Seguros en Línea" className="block rounded-[1.25rem] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <Image src="/pagos/pse-pague-aqui.png" alt="PSE · Pague aquí" width={520} height={515} className="mx-auto h-auto w-full max-w-[15rem]" />
+    </Link>
   );
 }
 

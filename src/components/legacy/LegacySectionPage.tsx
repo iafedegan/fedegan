@@ -297,6 +297,8 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
                 <TocRail items={toc} title="En esta página" />
               </div>
             )}
+            {key !== "recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" && (
+              <>
             <QuickRail />
             <div className="sd-card doc-help">
               <p className="doc-help-t">¿Necesita ayuda?</p>
@@ -306,6 +308,8 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
                 <Link href="/preguntas-frecuentes">Preguntas frecuentes</Link>
               </div>
             </div>
+              </>
+            )}
           </aside>
         </div>
       </Container>
