@@ -1,8 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import { FechasLimite } from "@/components/pagos/FechasLimite";
 import { InstructivosDesplegables } from "@/components/pagos/InstructivoTabs";
-import { ley } from "@/content/pagos";
+import { ley, pagosActual } from "@/content/pagos";
 
 // Página «Recaudo de la Cuota de Fomento Ganadero y Lechero» (sección FNG), con la misma estructura de la del portal
 // actual: obligación legal, instructivos de pago (leche y carne), fechas límite 2026 y el botón «Pague aquí» por PSE.
@@ -10,9 +9,9 @@ import { ley } from "@/content/pagos";
 /** Botón «Pague aquí» con el logo de PSE (el mismo del portal actual), para la barra lateral de la página. */
 export function PagueAquiPse() {
   return (
-    <Link href="/pagos/cuota" aria-label="Pague aquí con PSE – Pagos Seguros en Línea" className="block rounded-[1.25rem] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <a href={pagosActual} target="_blank" rel="noopener noreferrer" aria-label="Pague aquí con PSE – Pagos Seguros en Línea (se abre en otra pestaña)" className="block rounded-[1.25rem] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <Image src="/pagos/pse-pague-aqui.png" alt="PSE · Pague aquí" width={520} height={515} className="mx-auto h-auto w-full max-w-[15rem]" />
-    </Link>
+    </a>
   );
 }
 

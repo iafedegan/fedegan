@@ -76,10 +76,9 @@ export async function getJourneyScenes(): Promise<JourneyScene[]> {
     rubro: "Servicios en línea",
     descripcion: "Pague la cuota de fomento ganadero y lechero, presente la planilla de recaudo y solicite el biológico, todo en un solo lugar. Elija quién es usted, qué necesita y siga los pasos.",
     tags: ["Cuota de fomento", "Planilla", "Biológico"],
-    href: "/pagos",
+    href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero",
     subs: [
       { label: "Cuota de fomento · Carne o Leche", href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" },
-      { label: "Recaudo biológico", href: "/pagos/biologico" },
     ],
     accent: "92,205,134",
     image: "/headers/ia-pagos.jpg",

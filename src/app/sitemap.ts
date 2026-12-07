@@ -26,7 +26,6 @@ const staticRoutes = [
   "/normatividad",
   "/accesos",
   "/mapa-del-sitio",
-  "/pagos",
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

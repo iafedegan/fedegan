@@ -7,6 +7,9 @@ import { buildLegacyRedirects, servedPaths } from "./src/content/legacy/redirect
 // En la migración real, esta tabla se genera programáticamente a partir del
 // inventario de contenido del sitio actual.
 const legacyRedirects = [
+  // La zona de pagos se retiró: la cuota se paga desde la página de recaudo (botón PSE al sistema de pagos).
+  { source: "/pagos", destination: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero", permanent: false },
+  { source: "/pagos/:ruta*", destination: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero", permanent: false },
   { source: "/index.php/noticias", destination: "/noticias", permanent: true },
   { source: "/index.php/component/k2", destination: "/noticias", permanent: true },
   { source: "/publicaciones-institucionales", destination: "/publicaciones", permanent: true },

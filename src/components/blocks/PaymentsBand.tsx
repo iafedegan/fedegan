@@ -5,9 +5,8 @@ import { Pictogram, type PictogramName } from "@/components/ui/Pictogram";
 import { NextDeadline } from "@/components/pagos/NextDeadline";
 
 const options: { icon: PictogramName; title: string; text: string; href: string }[] = [
-  { icon: "pago", title: "Cuota de fomento · Carne o Leche", text: "Planilla de recaudo mensual y pago por PSE.", href: "/pagos/cuota" },
-  { icon: "biologico", title: "Recaudo biológico", text: "Dosis aplicadas: aftosa, rabia y brucelosis.", href: "/pagos/biologico" },
-  { icon: "libro", title: "Calendario y guía", text: "Fechas límite 2026 e instructivo paso a paso.", href: "/pagos#calendario" },
+  { icon: "pago", title: "Cuota de fomento · Carne o Leche", text: "Planilla de recaudo mensual y pago por PSE.", href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" },
+  { icon: "libro", title: "Calendario y guía", text: "Fechas límite 2026 e instructivo paso a paso.", href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero#cfgl-fechas" },
 ];
 
 // Portada: una sola franja con todo lo que se paga, en lugar de un banner por cada pago.
@@ -24,8 +23,8 @@ export function PaymentsBand() {
           <div className="mt-6">
             <NextDeadline />
           </div>
-          <Link href="/pagos" className="mt-7 inline-flex items-center gap-2 rounded-[0.25rem] bg-[var(--fg-lime-500)] px-6 py-3 text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#0a1a11] transition hover:brightness-110">
-            Entrar a la zona de pagos <ArrowRight size={16} />
+          <Link href="/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" className="mt-7 inline-flex items-center gap-2 rounded-[0.25rem] bg-[var(--fg-lime-500)] px-6 py-3 text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#0a1a11] transition hover:brightness-110">
+            Ver recaudo y pagar <ArrowRight size={16} />
           </Link>
         </div>
 
