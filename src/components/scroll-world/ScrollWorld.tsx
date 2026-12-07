@@ -292,7 +292,11 @@ export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneySce
         return;
       }
       if (openRef.current === i) {
-        navigate(scenes[i]);
+        // Zona de pagos solo despliega sus opciones: un segundo clic cierra el menú en vez de abrir la página.
+        if (scenes[i].id === "pagos") {
+          openRef.current = null;
+          setOpen(null);
+        } else navigate(scenes[i]);
         return;
       }
       pending.current = i;
