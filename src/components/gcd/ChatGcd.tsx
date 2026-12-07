@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { signOut } from "next-auth/react";
-import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, Link2, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileSpreadsheet, FileText, KeyRound, LogOut, Plus, Search, SendHorizontal, Sigma, Trash2, UsersRound, Lightbulb, Link2, X } from "lucide-react";
 import { borrarConversacion, listarConversaciones, mensajesDe, type Conversacion, type Mensaje } from "@/lib/gcd/chat-actions";
 import { REDES, red as redDe, type ContextoEnlace, type Fuente, type Parte, type RedId } from "@/lib/gcd/redes";
 
@@ -287,6 +287,7 @@ export function ChatGcd({ usuario, iniciales }: { usuario: { email: string; nomb
             <p className="truncate text-xs text-[#667781]">{usuario.nombre}</p>
           </div>
           <button type="button" onClick={() => abrir(null)} title="Nueva conversación" aria-label="Nueva conversación" className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><Plus size={20} /></button>
+          <a href="/gcd?clave=1" title="Cambiar contraseña" aria-label="Cambiar contraseña" className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><KeyRound size={19} /></a>
           <button type="button" onClick={() => signOut({ callbackUrl: "/gcd" })} title="Salir" aria-label="Salir" className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><LogOut size={19} /></button>
         </header>
         <div className="px-3 py-2">

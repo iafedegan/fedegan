@@ -32,6 +32,40 @@ export async function crearUsuarioGcd(d: { nombre: string; email: string; cargo:
   return { ok: true, clave };
 }
 
+export type ResultadoLote = { email: string; nombre: string; estado: "creado" | "existia" | "invalido"; clave?: string };
+
+/** Alta de varios usuarios a la vez (p. ej. desde un Excel): cada uno recibe una contraseña temporal propia.
+ *  Los que ya existían no se tocan (su contraseña no cambia). */
+export async function crearUsuariosGcdLote(lista: { nombre: string; email: string; cargo?: string }[], claveInicial = ""): Promise<{ ok: true; resultados: ResultadoLote[] } | { ok: false; error: string }> {
+  const actor = await requireEditorActor();
+  const db = adminDb();
+  if (!db) return { ok: false, error: "El servidor no tiene conexión con la base de datos." };
+  if (lista.length > 500) return { ok: false, error: "Cargue máximo 500 personas a la vez." };
+  const comun = claveInicial.trim();
+  if (comun && comun.length < 8) return { ok: false, error: "La contraseña inicial debe tener al menos 8 caracteres." };
+  const vistos = new Set<string>();
+  const limpios = lista.map((p) => ({ nombre: String(p.nombre ?? "").trim().slice(0, 160), email: String(p.email ?? "").trim().toLowerCase(), cargo: String(p.cargo ?? "").trim().slice(0, 160) }));
+  const { data: ya } = await db.from("gcd_usuarios").select("email").in("email", limpios.map((p) => p.email).filter(Boolean));
+  const existentes = new Set((ya ?? []).map((u) => String(u.email)));
+  const resultados: ResultadoLote[] = [];
+  const nuevos: Record<string, unknown>[] = [];
+  for (const p of limpios) {
+    if (!p.nombre || !EMAIL.test(p.email)) { resultados.push({ email: p.email, nombre: p.nombre, estado: "invalido" }); continue; }
+    if (existentes.has(p.email) || vistos.has(p.email)) { resultados.push({ email: p.email, nombre: p.nombre, estado: "existia" }); continue; }
+    vistos.add(p.email);
+    // Con contraseña inicial común, cada persona debe cambiarla al entrar; sin ella, recibe una temporal propia.
+    const clave = comun || claveTemporal();
+    nuevos.push({ nombre: p.nombre, email: p.email, cargo: p.cargo || null, password_hash: await hashPassword(clave), created_by: actor, ...(comun ? { debe_cambiar: true } : {}) });
+    resultados.push({ email: p.email, nombre: p.nombre, estado: "creado", ...(comun ? {} : { clave }) });
+  }
+  if (nuevos.length) {
+    const { error } = await db.from("gcd_usuarios").insert(nuevos);
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath("/admin/gcd");
+  return { ok: true, resultados };
+}
+
 export async function editarUsuarioGcd(id: string, d: { nombre?: string; cargo?: string; activo?: boolean }): Promise<R> {
   await requireEditorActor();
   const db = adminDb();

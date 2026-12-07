@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, KeyRound, Pencil, Trash2, UserPlus } from "lucide-react";
-import { borrarUsuarioGcd, crearUsuarioGcd, editarUsuarioGcd, restablecerClaveGcd } from "@/lib/gcd/admin-actions";
+import { Copy, Download, FileSpreadsheet, KeyRound, Pencil, Trash2, UserPlus } from "lucide-react";
+import { borrarUsuarioGcd, crearUsuarioGcd, crearUsuariosGcdLote, type ResultadoLote, editarUsuarioGcd, restablecerClaveGcd } from "@/lib/gcd/admin-actions";
 
 export type UsuarioGcd = { id: string; email: string; nombre: string; cargo: string | null; activo: boolean; ultimo_ingreso: string | null; locked_until: string | null; created_at: string };
 
@@ -23,6 +23,116 @@ function AvisoClave({ email, clave, onCerrar }: { email: string; clave: string; 
         </button>
         <button type="button" className="ad-btn" onClick={onCerrar}>Listo</button>
       </div>
+    </div>
+  );
+}
+
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Lee las filas de un Excel/CSV: busca las columnas de nombre, correo y cargo por su encabezado (o el correo por su forma). */
+function personasDe(filas: unknown[][]) {
+  const txt = (v: unknown) => String(v ?? "").trim();
+  const cab = (filas[0] ?? []).map((c) => txt(c).toLowerCase());
+  const col = (re: RegExp) => cab.findIndex((c) => re.test(c));
+  const iCorreo = col(/correo|e-?mail/);
+  const iNombre = col(/nombre/);
+  const iCargo = col(/cargo|[áa]rea|dependencia/);
+  const datos = iCorreo >= 0 || iNombre >= 0 ? filas.slice(1) : filas;
+  return datos.flatMap((f) => {
+    const celdas = f.map(txt);
+    const correo = iCorreo >= 0 ? celdas[iCorreo] : celdas.find((c) => CORREO.test(c)) ?? "";
+    if (!correo) return [];
+    const nombre = iNombre >= 0 ? celdas[iNombre] : celdas.find((c) => c && c !== correo && !/^\d/.test(c)) ?? "";
+    return [{ email: correo, nombre, cargo: iCargo >= 0 ? celdas[iCargo] : "" }];
+  });
+}
+
+function descargarAccesos(r: ResultadoLote[]) {
+  const cel = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const filas = [["Nombre", "Usuario", "Contraseña temporal", "Ingreso"], ...r.filter((x) => x.estado === "creado").map((x) => [x.nombre, x.email, x.clave ?? "", `${location.origin}/gcd`])];
+  const url = URL.createObjectURL(new Blob(["\ufeff" + filas.map((f) => f.map(cel).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `accesos-gcd-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Alta masiva: se sube un Excel o CSV con nombre y correo; al final se descargan los accesos (no se vuelven a mostrar). */
+function CargaMasiva({ alTerminar }: { alTerminar: () => void }) {
+  const [personas, setPersonas] = useState<{ email: string; nombre: string; cargo: string }[]>([]);
+  const [archivo, setArchivo] = useState("");
+  const [inicial, setInicial] = useState("");
+  const [error, setError] = useState("");
+  const [resultado, setResultado] = useState<ResultadoLote[] | null>(null);
+  const [pend, start] = useTransition();
+  const leer = async (f: File | undefined) => {
+    setError(""); setResultado(null); setPersonas([]);
+    if (!f) return;
+    try {
+      let filas: unknown[][];
+      if (/\.xlsx$/i.test(f.name)) {
+        const { default: leerExcel } = await import("read-excel-file/browser");
+        const hojas = (await leerExcel(f)) as unknown;
+        filas = (Array.isArray(hojas) && hojas[0] && !Array.isArray(hojas[0]) ? (hojas[0] as { data: unknown[][] }).data : (hojas as unknown[][]));
+      } else {
+        const t = (await f.text()).replace(/^\ufeff/, "");
+        const sep = (t.split("\n")[0] ?? "").split(";").length > (t.split("\n")[0] ?? "").split(",").length ? ";" : ",";
+        filas = t.split(/\r?\n/).map((l) => l.split(sep).map((c) => c.replace(/^"|"$/g, "")));
+      }
+      const p = personasDe(filas);
+      if (!p.length) return setError("No encontré correos en el archivo. Debe tener una columna «Correo» y otra «Nombre».");
+      setPersonas(p);
+      setArchivo(f.name);
+    } catch {
+      setError("No se pudo leer el archivo. Use Excel (.xlsx) o CSV.");
+    }
+  };
+  const crear = () =>
+    start(async () => {
+      const r = await crearUsuariosGcdLote(personas, inicial);
+      if (!r.ok) return setError(r.error);
+      setResultado(r.resultados);
+      setPersonas([]);
+      if (!inicial && r.resultados.some((x) => x.estado === "creado")) descargarAccesos(r.resultados);
+      alTerminar();
+    });
+  const n = (e: ResultadoLote["estado"]) => resultado?.filter((x) => x.estado === e).length ?? 0;
+  return (
+    <div className="ad-card flex flex-col gap-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 font-semibold"><FileSpreadsheet size={17} /> Dar de alta desde un Excel</p>
+          <p className="text-sm text-[#5d6e65]">Suba un Excel o CSV con las columnas «Nombre» y «Correo». Cada persona recibe una contraseña temporal; al terminar se descarga un archivo con los accesos para entregarlos.</p>
+        </div>
+        <label className="ad-btn ad-btn-ghost cursor-pointer"><FileSpreadsheet size={15} /> Elegir archivo<input type="file" accept=".xlsx,.csv" className="sr-only" onChange={(e) => { void leer(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {personas.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-xl bg-[#f6f8f2] p-3">
+          <p className="text-sm"><b>{personas.length}</b> personas en «{archivo}». Las que ya tengan usuario se omiten (su contraseña no cambia).</p>
+          <ul className="max-h-48 overflow-y-auto text-xs text-[#5d6e65]">{personas.map((p) => <li key={p.email}>{p.nombre || "(sin nombre)"} · {p.email}</li>)}</ul>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Contraseña inicial para todos <span className="font-normal text-[#8a978f]">(opcional, mínimo 8; cada persona deberá cambiarla al entrar. Vacío = una temporal distinta para cada una)</span>
+            <input className="ad-input max-w-xs" value={inicial} onChange={(e) => setInicial(e.target.value)} autoComplete="off" />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" className="ad-btn ad-btn-primary" disabled={pend || (inicial.length > 0 && inicial.length < 8)} onClick={crear}><UserPlus size={15} /> {pend ? "Creando…" : `Crear ${personas.length} usuarios`}</button>
+            <button type="button" className="ad-btn" onClick={() => setPersonas([])}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {resultado && (
+        <div className="flex flex-col gap-2 rounded-xl border-l-4 border-[#165a43] bg-[#f6f8f2] p-3 text-sm">
+          <p><b>{n("creado")}</b> creados · {n("existia")} ya existían · {n("invalido")} con datos incompletos</p>
+          {n("creado") > 0 && resultado.some((x) => x.clave) && (
+            <>
+              <p className="text-[#5d6e65]">El archivo con los accesos se descargó. Entréguelo por un canal privado y bórrelo después: las contraseñas no se vuelven a mostrar.</p>
+              <button type="button" className="ad-btn ad-btn-ghost self-start" onClick={() => descargarAccesos(resultado)}><Download size={15} /> Descargar accesos otra vez</button>
+            </>
+          )}
+          {n("invalido") > 0 && <p className="text-[#a2271c]">Sin crear (falta nombre o el correo no es válido): {resultado.filter((x) => x.estado === "invalido").map((x) => x.email || x.nombre).join(", ")}</p>}
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-[#a2271c]">{error}</p>}
     </div>
   );
 }
@@ -64,6 +174,8 @@ export function GcdUsuarios({ usuarios }: { usuarios: UsuarioGcd[] }) {
   return (
     <div className="flex flex-col gap-5">
       {aviso && <AvisoClave {...aviso} onCerrar={() => setAviso(null)} />}
+
+      <CargaMasiva alTerminar={() => router.refresh()} />
 
       <form onSubmit={crear} className="ad-card grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr_auto] lg:items-end">
         <label className="flex flex-col gap-1 text-sm font-semibold">Nombre completo<input className="ad-input" value={nombre} onChange={(e) => setNombre(e.target.value)} required /></label>
