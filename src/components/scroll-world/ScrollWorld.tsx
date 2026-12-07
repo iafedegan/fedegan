@@ -379,8 +379,8 @@ export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneySce
           )}
 
 
-          {/* En «Inicio» con carrusel no hay tarjeta: el texto y los botones son los de la diapositiva. */}
-          <div className={`sw-center${hover === null ? " is-idle" : ""}`} hidden={hayBanner && shown === 0} onMouseEnter={() => verCard(shown)} onMouseLeave={ocultarCard}>
+          {/* En «Inicio» con carrusel no hay tarjeta: el texto y los botones son los de la diapositiva. «Zona de pagos» tampoco lleva tarjeta: sus opciones salen del botón del índice. */}
+          <div className={`sw-center${hover === null ? " is-idle" : ""}`} hidden={(hayBanner && shown === 0) || sc.id === "pagos"} onMouseEnter={() => verCard(shown)} onMouseLeave={ocultarCard}>
             <div
               className="sw-panel"
               style={{ "--acc": sc.accent } as React.CSSProperties}
