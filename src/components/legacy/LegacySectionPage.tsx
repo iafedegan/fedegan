@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { RecaudoCfgl } from "@/components/pagos/RecaudoCfgl";
 import { LegacyContent } from "@/components/legacy/LegacyContent";
 import { QuickRail } from "@/components/blocks/Accesos";
 import { NavTree, type NavItem } from "@/components/legacy/NavTree";
@@ -267,7 +268,7 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
               })
             ) : (
               <>
-                {page.blocks.length > 0 ? <LegacyContent blocks={page.blocks} libre={page.libre} /> : empty}
+                {key === "recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" ? <RecaudoCfgl /> : page.blocks.length > 0 ? <LegacyContent blocks={page.blocks} libre={page.libre} /> : empty}
 
                 {(kids.length > 0 || fichas.length > 0) && (
                   <section className="art-kids" aria-labelledby="art-kids-h">

@@ -4,38 +4,11 @@ import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Container } from "@/components/ui/Container";
 import { CtaBand, Section } from "@/components/ui/Editorial";
-import { type PictogramName } from "@/components/ui/Pictogram";
-import { WaveCard, type WaveAccent } from "@/components/ui/WaveCard";
 import { FechasLimite } from "@/components/pagos/FechasLimite";
 import { InstructivoTabs } from "@/components/pagos/InstructivoTabs";
 import { NextDeadline } from "@/components/pagos/NextDeadline";
 
 export const metadata: Metadata = { title: "Zona de pagos" };
-
-const opciones: { icon: PictogramName; wave: WaveAccent; tags: string[]; title: string; quien: string; text: string; need: string[]; href: string; cta: string; external?: boolean }[] = [
-  {
-    icon: "pago",
-    wave: "esmeralda",
-    tags: ["PSE", "Planilla"],
-    title: "Cuota de fomento · Carne o Leche",
-    quien: "Recaudadores de carne y de leche",
-    text: "Reporte las cabezas sacrificadas o los litros comprados por municipio y pague el recaudo del mes por el mismo botón de PSE.",
-    need: ["NIT o cédula de recaudador", "Cabezas o litros por municipio", "Mes de causación"],
-    href: "/pagos/cuota",
-    cta: "Pagar cuota de fomento",
-  },
-  {
-    icon: "biologico",
-    wave: "turquesa",
-    tags: ["Dosis", "Recaudo"],
-    title: "Recaudo biológico",
-    quien: "Vacunadores y organizaciones",
-    text: "Recaudo de las dosis aplicadas: aftosa, aftosa más rabia y brucelosis RB51.",
-    need: ["Dosis aplicadas del ciclo", "Datos de la organización"],
-    href: "/pagos/biologico",
-    cta: "Pagar recaudo biológico",
-  },
-];
 
 export default function PagosPage() {
   return (
@@ -53,21 +26,9 @@ export default function PagosPage() {
       />
 
       <Container className="py-8 sm:py-12">
-        <div className="flex flex-col items-start justify-between gap-6 border-b border-[var(--border)] pb-8 lg:flex-row lg:items-center">
-          <div>
-            <span className="eyebrow">Paso 1</span>
-            <h2 className="mt-2 font-[var(--font-display)] text-3xl font-bold text-[var(--text)] sm:text-4xl">¿Qué desea pagar?</h2>
-          </div>
+        <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
           <NextDeadline size="lg" />
         </div>
-
-        <ul className="mt-8 grid gap-6 sm:grid-cols-2">
-          {opciones.map((o) => (
-            <li key={o.title}>
-              <WaveCard href={o.href} accent={o.wave} icon={o.icon} title={o.title} tags={o.tags} text={`${o.quien}. ${o.text}`} cta={o.cta} image={/biol/i.test(o.title) ? "/headers/ia-biologico.jpg" : "/headers/ia-cuota.jpg"} />
-            </li>
-          ))}
-        </ul>
 
         <p className="mt-8 flex items-center gap-3 text-sm text-[var(--text-muted)]">
           <ShieldCheck size={20} className="shrink-0 text-[var(--fg-lime-400)]" />
@@ -75,7 +36,7 @@ export default function PagosPage() {
         </p>
       </Container>
 
-      <Section id="calendario" eyebrow="Paso 2" title="Fechas límite de consignación 2026" intro="Consigne dentro de los primeros días del mes siguiente al recaudo. Pasada la fecha límite, el sistema liquida intereses de mora." tinted>
+      <Section id="calendario" eyebrow="Paso 1" title="Fechas límite de consignación 2026" intro="Consigne dentro de los primeros días del mes siguiente al recaudo. Pasada la fecha límite, el sistema liquida intereses de mora." tinted>
         <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr]">
           <FechasLimite />
           <ul className="grid grid-cols-2 gap-4">
@@ -96,7 +57,7 @@ export default function PagosPage() {
         </div>
       </Section>
 
-      <Section eyebrow="Paso 3" title="Guía del botón de pago PSE" intro="Elija el concepto que va a pagar.">
+      <Section eyebrow="Paso 2" title="Guía del botón de pago PSE" intro="Elija el concepto que va a pagar.">
         <InstructivoTabs />
       </Section>
 
