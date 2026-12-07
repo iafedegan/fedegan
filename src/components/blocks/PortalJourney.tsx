@@ -79,6 +79,7 @@ export async function getJourneyScenes(): Promise<JourneyScene[]> {
     href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero",
     subs: [
       { label: "Cuota de fomento · Carne o Leche", href: "/seccion/fng/recaudo-de-la-cuota-de-fomento-ganadero-y-lechero" },
+      { label: "Recaudo biológico", href: "https://micrositios.goupagos.com.co/fedegan-ma", external: true },
     ],
     accent: "92,205,134",
     image: "/headers/ia-pagos.jpg",
