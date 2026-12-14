@@ -2737,8 +2737,8 @@ footer[data-region="footer"] .text-white\/65, footer[data-region="footer"] [clas
 /* «Zona de pagos» en el índice lateral: píldora dorada para que salte a la vista. */
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot { margin: 0.25rem 0; padding: 0.45rem 0.75rem !important; border-radius: 999px; background: linear-gradient(135deg, #ffd23f, #ff9f1c); color: #10240f !important; font-weight: 800; text-shadow: none; box-shadow: 0 8px 20px -8px rgba(255, 176, 28, 0.9); }
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot .sw-dot-label { color: #10240f !important; opacity: 1; }
-.sw-rail .sw-item[data-id="pagos"] > .sw-dot::after { border-color: #10240f; }
-.sw-rail .sw-item[data-id="pagos"] > .sw-dot.is-active::after { background: #10240f; }
+/* Sin el punto indicador: «Zona de pagos» ya se distingue por la píldora dorada. */
+.sw-rail .sw-item[data-id="pagos"] > .sw-dot::after { display: none; }
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot:hover { filter: brightness(1.08); }
 /* Logo de PSE dentro de la píldora de «Zona de pagos» del índice lateral. */
 .sw-rail .sw-item[data-id="pagos"] > .sw-dot::before { content: ""; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: url(/brand/pse-logo.png) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
