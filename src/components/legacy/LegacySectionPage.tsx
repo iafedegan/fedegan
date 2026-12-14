@@ -11,6 +11,7 @@ import { TocRail, type TocItem } from "@/components/legacy/TocRail";
 import { SectionMenu } from "@/components/legacy/SectionMenu";
 import { podarMenu } from "@/components/legacy/menu-poda";
 import { ArticleTools } from "@/components/legacy/ArticleTools";
+import { Organigrama } from "@/components/organigrama/Organigrama";
 import { SeccionExplorador, type TemaMenu } from "@/components/legacy/SeccionExplorador";
 import { PrevNext, SectionSearch, SectionTiles, countBelow, flattenTree, sacarFichas } from "@/components/legacy/SectionParts";
 import { FICHAS_MAX } from "@/components/legacy/temas";
@@ -116,6 +117,35 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
       Esta página reúne documentos y tableros del portal actual. Puede consultarla directamente allí.
     </p>
   );
+  /* ───────────── Organigrama ───────────── */
+  // Las dos imágenes de 2013 se reemplazan por el organigrama interactivo; se conserva lo que el equipo haya escrito.
+  if (key === "quienes-somos/organigrama") {
+    const texto = aplicarCopias(resto.filter((b) => !(b.t === "image" && (!override || /organigrama_\d/.test(String(b.data?.src))))), copias);
+    return (
+      <>
+        <PageHeader
+          variant="band"
+          eyebrow={section.label}
+          title={page.title}
+          description="Quién dirige cada área de FEDEGÁN y del Fondo Nacional del Ganado, qué hace y con qué equipo."
+          breadcrumbs={crumbs}
+          image={sectionPhoto?.src}
+          imagePos={sectionPhoto?.pos}
+        />
+        <Container className="doc-wrap">
+          {texto.length > 0 && (
+            <article className="ed-body min-w-0 [overflow-wrap:anywhere]">
+              <LegacyContent blocks={texto} libre={page.libre} />
+            </article>
+          )}
+          <Organigrama />
+          <PrevNext prev={prev} next={next} />
+          <ArticleTools />
+        </Container>
+      </>
+    );
+  }
+
   /* ───────────── Portada de la sección ───────────── */
   if (isLanding) {
     const branches = section.tree.filter((n) => n.key !== key);
