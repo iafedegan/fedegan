@@ -1,59 +1,77 @@
-/* Portada táctil (celular y tableta, < 1024 px). En escritorio no se muestra: allí va el recorrido con scroll. */
+/* Portada táctil (celular y tableta, < 1024 px). En escritorio no se muestra: allí va el recorrido con scroll.
+   Sin medidas fijas por equipo: el alto sale de la pantalla visible menos lo que de verdad mide lo que va encima (--pt-top,
+   que mide PortadaTactil), y el texto se apoya por encima de la barra inferior y del indicador de inicio (--pt-pie). */
 .pt { display: none; }
 
 @media (max-width: 1023.98px) {
-  .pt { display: block; background: var(--bg); }
+  .pt {
+    display: block;
+    background: var(--bg);
+    --pt-top: calc(env(safe-area-inset-top, 0px) + 2.4rem + var(--mh-h, 6.2rem)); /* valor inicial, antes de medir */
+    --pt-alto: calc(100vh - var(--pt-top));
+    --pt-pie: 2.25rem;
+  }
+  @supports (height: 100svh) {
+    .pt { --pt-alto: calc(100svh - var(--pt-top)); }
+  }
   /* El recorrido de escritorio (y su respaldo sin movimiento) no se pinta en pantallas táctiles. */
   .sw { display: none !important; }
 
-  /* ——— Apertura: foto a sangre, titular, buscador y la noticia del día ——— */
-  .pt-hero { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: max(27rem, calc(100svh - var(--mh-h, 6.2rem) - 2.4rem - env(safe-area-inset-top, 0px) + 1.2rem)); overflow: hidden; background: #0a1c12; color: #f7f5ec; isolation: isolate; }
+  /* ——— Apertura: foto a sangre y titular ——— */
+  .pt-hero { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: max(15rem, var(--pt-alto)); overflow: hidden; background: #0a1c12; color: #f7f5ec; isolation: isolate; }
   .pt-hero-img { object-fit: cover; z-index: -2; }
-  .pt-hero-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(6, 18, 11, 0.45) 0%, rgba(6, 18, 11, 0) 24%, rgba(6, 18, 11, 0) 46%, rgba(6, 18, 11, 0.55) 100%); }
-  .pt-hero-in { display: flex; flex-direction: column; gap: 0.85rem; width: 100%; padding: 0 1.15rem 6rem; }
-  .pt-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(2.05rem, 9.4vw, 3.4rem); line-height: 1.03; letter-spacing: -0.015em; text-wrap: balance; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.45); }
+  .pt-hero-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(6, 18, 11, 0.4) 0%, rgba(6, 18, 11, 0) 22%, rgba(6, 18, 11, 0) 40%, rgba(6, 18, 11, 0.52) 70%, rgba(6, 18, 11, 0.72) 100%); }
+  .pt-hero-in { display: flex; flex-direction: column; gap: 0.85rem; width: 100%; padding: 1.5rem 1.15rem var(--pt-pie); }
+  .pt-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.75rem, min(9.4vw, 6.6vh), 3.4rem); line-height: 1.06; letter-spacing: -0.015em; text-wrap: balance; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.55); }
   .pt-title em { font-style: italic; font-weight: 600; color: #b9ef7d; }
+}
 
-
-
-
+/* Celular: hay barra inferior con el círculo de la casa, que sobresale (unos 5,6 rem) más el indicador de inicio. */
+@media (max-width: 767px) {
+  .pt { --pt-pie: calc(env(safe-area-inset-bottom, 0px) + 6.6rem); }
 }
 
 /* ——— Tableta: más aire y el texto a la izquierda ——— */
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  .pt-hero { min-height: max(34rem, calc(100svh - var(--mh-h, 6.2rem) - 2.4rem - env(safe-area-inset-top, 0px))); }
-  .pt-hero-in { max-width: 37rem; padding: 0 2rem 2rem; gap: 1rem; }
-  .pt-title { font-size: clamp(3rem, 6.4vw, 4rem); }
+  .pt { --pt-pie: calc(env(safe-area-inset-bottom, 0px) + 3.25rem); }
+  .pt-hero-in { max-width: 37rem; padding-inline: 2rem; gap: 1rem; }
+  .pt-title { font-size: clamp(2.1rem, min(6.4vw, 7.5vh), 4rem); }
 }
 
 /* ——— Movimiento: solo si la persona no pidió reducirlo ——— */
 @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
   .pt-hero-img { animation: pt-ken 16s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  @keyframes pt-baja { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
   .pt-hero-in > * { animation: pt-sube 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
   @keyframes pt-ken { from { transform: scale(1.14); } to { transform: scale(1); } }
   @keyframes pt-sube { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 }
 
-/* ——— El carrusel de portada en celular y tableta: a pantalla completa hasta la barra inferior, texto abajo y botones grandes ——— */
+/* ——— El carrusel de portada (Admin → Publicidad) en celular y tableta: llena la primera pantalla, texto abajo ——— */
 @media (max-width: 1023.98px) {
   .pt .car { width: 100%; border-radius: 0 !important; }
-  .pt .car-track { height: max(27rem, calc(100svh - var(--mh-h, 6.2rem) - 2.4rem - env(safe-area-inset-top, 0px) + 1.2rem)); }  /* sigue por debajo de la barra inferior: no asoma lo verde de la sección siguiente */
+  .pt .car-track { height: max(17rem, var(--pt-alto)); }
   /* Velo solo en la franja del texto: el resto de la foto se ve limpia. */
-  .pt .car-veil { background: linear-gradient(180deg, rgba(6, 18, 11, 0.18) 0%, rgba(6, 18, 11, 0) 18%, rgba(6, 18, 11, 0) 52%, rgba(6, 18, 11, calc(var(--car-veil) * 1.05)) 100%) !important; }
-  .pt .car-text { max-width: none; justify-content: flex-end; gap: 0.7rem; padding: 1.4rem 1.15rem 8.4rem; }
-  .pt .car-text :is(h1, h2) { font-size: clamp(2.05rem, 9.4vw, 3.2rem); text-wrap: balance; }
-  .pt .car-text p { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 0.98rem; line-height: 1.5; }
-  .pt .car-text .hi-btns { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.3rem; }
-  .pt .car-text .hi-btn { min-height: 2.9rem; }
-  /* Se desliza con el dedo: sin flechas; los puntos suben para no chocar con el círculo de la casa. */
+  .pt .car-veil { background: linear-gradient(180deg, rgba(6, 18, 11, 0.18) 0%, rgba(6, 18, 11, 0) 18%, rgba(6, 18, 11, 0) 34%, rgba(6, 18, 11, calc(var(--car-veil) * 1.05)) 78%, rgba(6, 18, 11, calc(var(--car-veil) * 1.15)) 100%) !important; }
+  .pt .car-text { max-width: none; justify-content: flex-end; gap: 0.6rem; padding: 1rem 1.15rem calc(var(--pt-pie) + 2.4rem); }
+  .pt .car-text :is(h1, h2) { font-size: clamp(1.6rem, min(8.6vw, 5.4vh), 3.2rem); text-wrap: balance; }
+  .pt .car-text p { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 0.95rem; line-height: 1.45; }
+  .pt .car-text .hi-btns { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.2rem; }
+  .pt .car-text .hi-btn { min-height: 2.75rem; }
+  /* Se desliza con el dedo: sin flechas; los puntos quedan entre el texto y el círculo de la casa. */
   .pt .car-arrow { display: none; }
-  .pt .car-bar { bottom: 2.9rem; }
+  .pt .car-bar { bottom: calc(var(--pt-pie) - 0.35rem); }
 }
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  .pt .car-track { height: max(34rem, calc(100svh - var(--mh-h, 6.2rem) - 2.4rem - env(safe-area-inset-top, 0px))); }
-  .pt .car-text { max-width: 38rem; padding: 2rem 2rem 5rem; }
+  .pt .car-text { max-width: 38rem; padding: 2rem 2rem calc(var(--pt-pie) + 2.5rem); }
   .pt .car-bar { bottom: 1.4rem; }
+}
+/* Pantallas bajas (celulares pequeños u horizontales): el texto se compacta para que no se salga por arriba. */
+@media (max-width: 1023.98px) and (max-height: 700px) {
+  .pt .car-text p { -webkit-line-clamp: 2; font-size: 0.88rem; }
+}
+@media (max-width: 1023.98px) and (max-height: 600px) {
+  .pt .car-text p { display: none; }
+  .pt .car-text .hi-btn { min-height: 2.5rem; padding-block: 0.5rem; }
 }
 
 /* ——— Menos zoom en celular y tableta: la foto se ve más completa arriba y su prolongación desenfocada rellena el resto del alto ——— */
@@ -61,4 +79,14 @@
 @media (max-width: 1023.98px) {
   .pt .car-fondo { display: block; object-fit: cover; filter: blur(26px) brightness(0.72) saturate(1.1); transform: scale(1.25); }
   .pt .car-img { z-index: 1; bottom: auto !important; height: 64% !important; -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%); mask-image: linear-gradient(180deg, #000 78%, transparent 100%); }
+}
+
+/* En la portada del celular, el aviso de privacidad va arriba (sobre la foto) para no tapar el titular ni la barra.
+   En pantallas muy bajas se queda abajo. */
+@media (max-width: 767px) and (min-height: 521px) {
+  body:has([data-inicio]) section[aria-labelledby="consent-title"] { top: calc(env(safe-area-inset-top, 0px) + 2.4rem + var(--mh-h, 6.2rem) + 0.5rem); bottom: auto; }
+}
+/* Celulares pequeños: el aviso sube hasta el borde de arriba para dejar libre el titular. */
+@media (max-width: 767px) and (min-height: 521px) and (max-height: 700px) {
+  body:has([data-inicio]) section[aria-labelledby="consent-title"] { top: calc(env(safe-area-inset-top, 0px) + 0.5rem); }
 }

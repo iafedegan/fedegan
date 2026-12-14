@@ -1,4 +1,5 @@
 import "./portada-tactil.css";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { canOptimize } from "@/lib/image-host";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
@@ -19,8 +20,33 @@ export function PortadaTactil({ scenes, banners }: { scenes: JourneyScene[]; ban
       </div>
     </div>
   );
+  const caja = useRef<HTMLDivElement>(null);
+
+  // El alto de la portada depende de lo que mida lo que va encima (barra de estado, cintillo y encabezado), y eso cambia
+  // según el equipo, el giro de pantalla y el tamaño de letra: se mide en vez de suponerlo.
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    let cuadro = 0;
+    const medir = () => {
+      if (!el.offsetParent) return; // en escritorio está oculta
+      el.style.setProperty("--pt-top", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    };
+    const pedir = () => {
+      cancelAnimationFrame(cuadro);
+      cuadro = requestAnimationFrame(medir);
+    };
+    medir();
+    const ro = new ResizeObserver(pedir);
+    ro.observe(document.body);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      ro.disconnect();
+    };
+  }, []);
+
   return (
-    <div className="pt">
+    <div className="pt" ref={caja}>
       <HeroCarousel initial={banners} fallback={respaldo} />
     </div>
   );

@@ -2691,6 +2691,21 @@ header[data-region="navbar"]::before { content: none; }
   .mh-actions { inset: 0.2rem 0.35rem auto 0.35rem !important; }
 }
 
+/* Celular en horizontal: la pantalla es muy baja, así que el encabezado queda en una sola línea (logo) para dejar ver la página. */
+@media (max-width: 767px) and (max-height: 520px) {
+  html [data-site-chrome][data-site-chrome] .mh { padding-block: 0.3rem !important; }
+  html [data-site-chrome][data-site-chrome] .mh :is(.mh-tag, .mh-date) { display: none !important; }
+  html [data-site-chrome][data-site-chrome] .mh .mh-title { font-size: 1.2rem !important; }
+  html [data-site-chrome][data-site-chrome] .mh .mh-gem { width: 2rem !important; height: 2rem !important; }
+  html [data-site-chrome] .mh-actions { height: 2.7rem; }
+  .mk-cifras .mk-track { padding-block: 0.25rem; }
+}
+
+/* Celular muy angosto (320 px): la fecha cabe en un solo renglón. */
+@media (max-width: 359.98px) {
+  html [data-site-chrome] .mh .mh-date { font-size: 0.58rem; letter-spacing: 0.1em; white-space: nowrap; }
+}
+
 /* Escritorio: el carrusel de portada ocupa la escena de «Inicio»; las demás escenas lo dejan ver y se ocultan. */
 .sw-banner { position: absolute; inset: 0; z-index: 2; opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s linear 0.5s; }
 .sw-banner[data-on="si"] { opacity: 1; visibility: visible; transition: opacity 0.5s ease, visibility 0s; }
