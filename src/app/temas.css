@@ -1,0 +1,231 @@
+/* ======================================================================
+   Listado de temas de una sección (TemasGrid, ListaPaginas)
+   Fichas numeradas; cada una lleva a la página del tema y, si trae más páginas, abre su lista justo debajo de la fila
+   de la ficha (sin tapar nada). Con cientos de temas, el listado es una sola lista con filtro. Se ve igual de bien en
+   celular (una columna), tableta (dos) y escritorio (tres) y sigue el tono claro u oscuro del sitio. Las columnas dependen del
+   ancho del propio listado (container queries sobre .tm-wrap) y no del de la pantalla: en una página interior el texto va en una
+   columna más angosta y allí caben menos fichas. Las plantillas del sitio le prestan su borde, su fondo y su radio a través de
+   las variables --tpl-card-*.
+   ====================================================================== */
+
+.tm-grid, .tm-listbox { --t: 216, 181, 88; --tm-ink: rgb(var(--t)); }
+.tm-grid [data-k="0"], .tm-listbox[data-k="0"] { --t: 216, 181, 88; }
+.tm-grid [data-k="1"] { --t: 94, 200, 140; }
+.tm-grid [data-k="2"] { --t: 112, 214, 196; }
+.tm-grid [data-k="3"] { --t: 232, 150, 100; }
+.tm-grid [data-k], .tm-listbox { --tm-ink: rgb(var(--t)); }
+/* Sobre fondo claro el color del acento pasa a un tono más oscuro para que el texto se lea. */
+html[data-theme="institucional"] :is(.tm-grid [data-k], .tm-listbox) { --tm-ink: color-mix(in srgb, rgb(var(--t)) 40%, #10240f); }
+
+/* ---------- Cuadrícula ---------- */
+.tm-wrap { container: tm / inline-size; }
+.tm-grid { --tm-gap: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tm-gap); margin: 0; padding: 0; align-items: stretch; }
+.tm-li { display: flex; min-width: 0; }
+.tm-li > .tm-card { flex: 1 1 auto; }
+@container tm (min-width: 36rem) {
+  .tm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-grid[data-n="1"] { grid-template-columns: minmax(0, 44rem); }
+}
+/* Dos por fila: si queda una ficha sola en la última fila, ocupa todo el ancho. */
+@container tm (min-width: 36rem) and (max-width: 57.99rem) {
+  .tm-grid[data-odd] > .tm-li[data-last] { grid-column: 1 / -1; }
+}
+/* Tres por fila (seis columnas de a dos); la última fila incompleta queda centrada con fichas del mismo tamaño. */
+@container tm (min-width: 58rem) {
+  .tm-grid { --tm-gap: 1.2rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tm-li { grid-column: span 2; }
+  .tm-li[data-r3="solo"] { grid-column: 3 / span 2; }
+  .tm-li[data-r3="par1"] { grid-column: 2 / span 2; }
+  .tm-li[data-r3="par2"] { grid-column: 4 / span 2; }
+  .tm-grid[data-n="1"] { grid-template-columns: minmax(0, 44rem); }
+  .tm-grid[data-n="2"], .tm-grid[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-grid[data-n="1"] > .tm-li, .tm-grid[data-n="2"] > .tm-li, .tm-grid[data-n="4"] > .tm-li { grid-column: auto; }
+}
+
+/* ---------- Ficha ---------- */
+.tm-card {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 0.7rem; width: 100%;
+  padding: 1.4rem 1.45rem 1.3rem 1.75rem; text-align: left; color: var(--text);
+  border: var(--tpl-card-bd, 1px solid rgba(var(--t), 0.3)); border-radius: var(--tpl-card-r, 1.3rem);
+  background: radial-gradient(120% 90% at 100% 0%, rgba(var(--t), 0.17), transparent 62%), var(--tpl-card-bg, var(--surface-solid));
+  box-shadow: var(--tpl-card-sh, none);
+  transition: transform 0.35s var(--ease-lux, ease), border-color 0.25s ease, box-shadow 0.35s ease;
+}
+.tm-card::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 5px; background: linear-gradient(180deg, rgb(var(--t)), rgba(var(--t), 0.15)); }
+.tm-card:hover { transform: var(--tpl-hover-t, translateY(-3px)); border-color: rgba(var(--t), 0.75); box-shadow: var(--tpl-hover-sh, 0 26px 44px -30px rgba(var(--t), 0.75)); }
+.tm-card[data-open="true"] {
+  transform: var(--tpl-hover-t, none); border-color: rgb(var(--t)); box-shadow: var(--tpl-hover-sh, 0 26px 44px -30px rgba(var(--t), 0.8));
+  outline: 2px solid rgba(var(--t), 0.55); outline-offset: 3px;
+}
+.tm-card:has(.tm-stretch:focus-visible) { outline: 2px solid rgb(var(--t)); outline-offset: 3px; }
+
+.tm-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.tm-no { font: 800 clamp(2.6rem, 3.3vw, 3.5rem)/0.9 var(--font-display); letter-spacing: -0.03em; color: transparent; -webkit-text-stroke: 1.5px rgba(var(--t), 0.65); }
+html[data-theme="institucional"] .tm-no { -webkit-text-stroke-color: rgba(var(--t), 0.95); }
+.tm-go { display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid rgba(var(--t), 0.5); color: var(--tm-ink); transition: background-color 0.25s, color 0.25s, transform 0.25s; }
+.tm-card:hover .tm-go { background: rgb(var(--t)); color: #071b13; transform: translateX(2px); }
+
+.tm-name { margin: 0; font: 700 clamp(1.2rem, 1.5vw, 1.42rem)/1.22 var(--font-display); letter-spacing: -0.01em; color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
+.tm-name a { color: inherit; text-decoration: none; }
+/* Toda la ficha es el enlace al tema; la lista y las páginas de adentro quedan por encima y tienen su propio enlace. */
+.tm-stretch::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.tm-text { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.95rem; line-height: 1.6; color: var(--text-muted); }
+
+/* Las primeras páginas del tema, a la vista sin abrir nada. */
+.tm-prev { display: flex; flex-direction: column; margin: 0.15rem 0 0; padding: 0.55rem 0 0; list-style: none; border-top: 1px dashed rgba(var(--t), 0.38); }
+.tm-prev a, .tm-prev .tm-sp { position: relative; z-index: 3; display: flex; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0; color: var(--text); text-decoration: none; font: 600 0.9rem/1.35 var(--font-body); overflow-wrap: anywhere; }
+.tm-pl { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tm-prev a::before { content: "›"; flex: none; color: var(--tm-ink); font-weight: 800; }
+.tm-prev a:hover { color: var(--tm-ink); text-decoration: underline; text-underline-offset: 3px; }
+.tm-prev-mas { padding: 0.15rem 0 0 1rem; font-size: 0.8rem; color: var(--text-faint); }
+
+.tm-foot { margin-top: auto; padding-top: 0.45rem; }
+.tm-toggle, .tm-abrir {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.55rem; min-height: 2.75rem; padding: 0.4rem 1.1rem; border: 0; border-radius: 999px;
+  background: rgba(var(--t), 0.16); color: var(--tm-ink); font: 700 0.76rem/1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; text-align: left;
+  transition: background-color 0.25s, color 0.25s, gap 0.25s;
+}
+.tm-toggle { cursor: pointer; }
+.tm-toggle svg { transition: transform 0.3s var(--ease-lux, ease); }
+.tm-toggle:hover, .tm-card[data-open="true"] .tm-toggle, .tm-card:hover .tm-abrir { background: rgb(var(--t)); color: #071b13; }
+.tm-card[data-open="true"] .tm-toggle svg { transform: rotate(180deg); }
+.tm-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tm-card:hover .tm-abrir { gap: 0.8rem; }
+/* Un encabezado sin página propia: toda la ficha abre y cierra su lista. */
+.tm-card[data-sin-pagina] .tm-toggle::after { content: ""; position: absolute; inset: -20rem -20rem -20rem -20rem; }
+.tm-card[data-sin-pagina] { cursor: pointer; }
+
+/* ---------- Lista abierta (debajo de la fila de la ficha) ---------- */
+.tm-pw { grid-column: 1 / -1; min-width: 0; }
+.tm-pw[hidden] { display: none; }
+.tm-panel {
+  position: relative; margin-top: 0.4rem; padding: 1.4rem 1.6rem 1.25rem; scroll-margin-top: 6.5rem;
+  border: var(--tpl-card-bd, 1px solid rgba(var(--t), 0.6)); border-radius: var(--tpl-card-r, 1.3rem);
+  background: linear-gradient(180deg, rgba(var(--t), 0.1), transparent 9rem), var(--tpl-card-bg, var(--surface-solid));
+  box-shadow: var(--tpl-card-sh, 0 34px 56px -38px rgba(var(--t), 0.7));
+  animation: tm-in 0.32s var(--ease-lux, ease) both;
+}
+.tm-panel:focus { outline: none; }
+.tm-panel:focus-visible { outline: 2px solid rgb(var(--t)); outline-offset: 3px; }
+/* La muesca apunta a la ficha que abrió la lista. */
+.tm-panel::before {
+  content: ""; position: absolute; top: -0.6rem; width: 1rem; height: 1rem; transform: translateX(-50%) rotate(45deg);
+  left: clamp(2rem, var(--flecha, 50%), calc(100% - 2rem));
+  background: color-mix(in srgb, rgb(var(--t)) 10%, var(--tpl-card-bg, var(--surface-solid))); border-top: var(--tpl-card-bd, 1px solid rgba(var(--t), 0.6)); border-left: var(--tpl-card-bd, 1px solid rgba(var(--t), 0.6));
+}
+.tm-ph { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.8rem 1.2rem; }
+.tm-pi { min-width: 0; flex: 1 1 18rem; }
+.tm-pk { margin: 0 0 0.35rem; font: 700 0.68rem/1 var(--font-body); letter-spacing: 0.16em; text-transform: uppercase; color: var(--tm-ink); }
+.tm-pt { margin: 0; font: 700 clamp(1.25rem, 2vw, 1.65rem)/1.2 var(--font-display); color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
+.tm-pa { display: flex; align-items: center; gap: 0.55rem; }
+.tm-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: 999px; background: rgb(var(--t)); color: #071b13; text-decoration: none;
+  font: 800 0.72rem/1 var(--font-body); letter-spacing: 0.09em; text-transform: uppercase; transition: filter 0.2s, gap 0.25s;
+}
+.tm-btn:hover { filter: brightness(1.08); gap: 0.75rem; }
+.tm-x { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; transition: background-color 0.2s, border-color 0.2s; }
+.tm-x:hover { background: rgba(var(--t), 0.18); border-color: rgb(var(--t)); }
+.tm-pf { display: flex; justify-content: flex-end; margin-top: 1rem; padding-top: 0.5rem; border-top: 1px dashed rgba(var(--t), 0.32); }
+
+/* ---------- Lista de páginas con filtro ---------- */
+.tm-lp { min-width: 0; }
+.tm-filtro { position: relative; margin: 1.15rem 0 0; }
+.tm-filtro > svg { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.tm-filtro input {
+  width: 100%; min-height: 3rem; padding: 0 2.9rem 0 2.8rem; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--text);
+  background: color-mix(in srgb, var(--text) 5%, transparent); font: 500 1rem/1 var(--font-body); appearance: none; -webkit-appearance: none;
+}
+.tm-filtro input::-webkit-search-cancel-button, .tm-filtro input::-webkit-search-decoration { display: none; }
+.tm-filtro input::placeholder { color: var(--text-muted); }
+.tm-filtro input:focus { outline: none; border-color: rgb(var(--t)); box-shadow: 0 0 0 3px rgba(var(--t), 0.28); }
+.tm-borrar { position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.tm-borrar:hover { background: rgba(var(--t), 0.2); color: var(--text); }
+.tm-cuenta { margin: 0.7rem 0 0.2rem; font: 600 0.82rem/1.3 var(--font-body); color: var(--text-muted); }
+
+.tm-filas { margin: 0.5rem 0 0; padding: 0; list-style: none; column-gap: 2.2rem; }
+@container tm (min-width: 40rem) {
+  .tm-filas[data-cols="2"], .tm-filas[data-cols="3"] { columns: 2; }
+}
+@container tm (min-width: 64rem) {
+  .tm-filas[data-cols="3"] { columns: 3; }
+}
+.tm-fila { break-inside: avoid; }
+.tm-fila[hidden] { display: none; }
+.tm-fila[data-g="1"] { break-after: avoid; }
+.tm-fila > a, .tm-fila > .tm-sinpag {
+  display: flex; align-items: flex-start; gap: 0.65rem; min-height: 2.9rem; padding: 0.55rem 0.7rem; border-radius: 0.8rem;
+  color: var(--text); text-decoration: none; font: 600 0.95rem/1.35 var(--font-body); overflow-wrap: anywhere; transition: background-color 0.15s, color 0.15s;
+}
+.tm-fila[data-g="1"] > a, .tm-fila[data-g="1"] > .tm-sinpag { font-weight: 800; }
+@media (hover: hover) and (pointer: fine) {
+  .tm-fila > a, .tm-fila > .tm-sinpag { min-height: 2.55rem; padding-block: 0.42rem; }
+}
+/* Las páginas de un grupo quedan sangradas bajo su título, con una línea que las une. */
+.tm-sub { margin: 0.05rem 0 0.7rem 1rem; padding-left: 0.3rem; border-left: 2px solid rgba(var(--t), 0.32); }
+.tm-sub > .tm-fila > a, .tm-sub > .tm-fila > .tm-sinpag { font-size: 0.92rem; font-weight: 500; }
+.tm-sub > .tm-fila[data-g="1"] > a, .tm-sub > .tm-fila[data-g="1"] > .tm-sinpag { font-weight: 700; }
+@container tm (min-width: 40rem) {
+  /* Un grupo grande va aparte, a todo el ancho: su título arriba y sus páginas en columnas debajo. */
+  .tm-fila[data-big="1"] { column-span: all; break-inside: auto; margin-top: 0.5rem; padding-top: 0.6rem; border-top: 1px dashed rgba(var(--t), 0.32); }
+  .tm-fila[data-big="1"] > a, .tm-fila[data-big="1"] > .tm-sinpag { font-size: 1.02rem; }
+}
+.tm-fila > a:hover { background: rgba(var(--t), 0.16); }
+.tm-fila > a:hover .tm-lb { text-decoration: underline; text-underline-offset: 3px; }
+.tm-fila > a:focus-visible { outline: 2px solid rgb(var(--t)); outline-offset: -2px; }
+.tm-ic { flex: none; margin-top: 0.2rem; color: var(--tm-ink); }
+.tm-lb { min-width: 0; flex: 0 1 auto; }
+.tm-bd { flex: none; align-self: center; margin-left: 0.2rem; min-width: 1.7rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: rgba(var(--t), 0.2); color: var(--tm-ink); font: 700 0.72rem/1.4 var(--font-body); text-align: center; }
+.tm-mk { padding: 0 0.1rem; border-radius: 0.2rem; background: rgba(var(--t), 0.38); color: inherit; }
+
+.tm-mas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; margin-top: 1.1rem; }
+.tm-btn-g, .tm-btn-t { min-height: 2.9rem; padding: 0 1.3rem; border-radius: 999px; font: 700 0.8rem/1 var(--font-body); letter-spacing: 0.03em; cursor: pointer; }
+.tm-btn-g { border: 1px solid rgba(var(--t), 0.7); background: transparent; color: var(--tm-ink); transition: background-color 0.2s, color 0.2s; }
+.tm-btn-g:hover { background: rgb(var(--t)); color: #071b13; }
+.tm-btn-t { border: 0; background: none; color: var(--tm-ink); text-decoration: underline; text-underline-offset: 3px; }
+.tm-btn-t:hover { color: var(--text); }
+.tm-btn-g:focus-visible, .tm-btn-t:focus-visible, .tm-btn:focus-visible, .tm-x:focus-visible, .tm-borrar:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Cuando el listado es una sola lista (cientos de temas). */
+.tm-listbox {
+  padding: 0.4rem 1.5rem 1.4rem; border: var(--tpl-card-bd, 1px solid rgba(var(--t), 0.3)); border-radius: var(--tpl-card-r, 1.3rem);
+  background: radial-gradient(120% 60% at 100% 0%, rgba(var(--t), 0.1), transparent 60%), var(--tpl-card-bg, var(--surface-solid));
+}
+
+/* ---------- Dentro del texto de un artículo ---------- */
+/* En las páginas interiores el listado va dentro de .ed-body, donde los enlaces salen subrayados y en dorado. Los de las fichas no:
+   mismo recurso que ya usan hub-cell y pn-card, con la especificidad justa para ganarle también al estado :hover. */
+.ed-body :is(.tm-grid, .tm-listbox) a:not([class*="bg-"]),
+.ed-body :is(.tm-grid, .tm-listbox) a:not([class*="bg-"]):hover { text-decoration: none; }
+.ed-body :is(.tm-grid, .tm-listbox) :is(.tm-name a, .tm-fila > a):not([class*="bg-"]),
+.ed-body :is(.tm-grid, .tm-listbox) :is(.tm-name a, .tm-fila > a):not([class*="bg-"]):hover,
+.ed-body :is(.tm-grid, .tm-listbox) .tm-prev a:not([class*="bg-"]) { color: var(--text); }
+.ed-body :is(.tm-grid, .tm-listbox) .tm-prev a:not([class*="bg-"]):hover { color: var(--tm-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ed-body :is(.tm-grid, .tm-listbox) a.tm-btn:not([class*="bg-"]),
+.ed-body :is(.tm-grid, .tm-listbox) a.tm-btn:not([class*="bg-"]):hover { color: #071b13; }
+
+/* ---------- Movimiento ---------- */
+@keyframes tm-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes tm-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .tm-li { animation: tm-rise 0.55s var(--ease-lux, ease) both; animation-delay: calc(var(--i, 0) * 55ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-panel { animation: none; }
+  .tm-card, .tm-go, .tm-toggle svg { transition: none; }
+}
+
+/* ---------- Celular (listado angosto: una columna) ---------- */
+@container tm (max-width: 35.99rem) {
+  .tm-card { gap: 0.6rem; padding: 1.15rem 1.1rem 1.05rem 1.4rem; }
+  .tm-no { font-size: 2.4rem; }
+  .tm-toggle { width: 100%; justify-content: space-between; }
+  .tm-panel { padding: 1.15rem 1rem 1rem; }
+  .tm-pa { width: 100%; }
+  .tm-pa .tm-btn { flex: 1 1 auto; justify-content: center; }
+  .tm-fila > a, .tm-fila > .tm-sinpag { min-height: 3.1rem; font-size: 1rem; }
+  .tm-listbox { padding: 0.2rem 0.9rem 1.1rem; }
+  .tm-mas { flex-direction: column; align-items: stretch; }
+  .tm-btn-g { width: 100%; }
+}
+
+@media print { .tm-pw { display: none !important; } }

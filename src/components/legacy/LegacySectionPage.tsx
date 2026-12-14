@@ -13,6 +13,7 @@ import { podarMenu } from "@/components/legacy/menu-poda";
 import { ArticleTools } from "@/components/legacy/ArticleTools";
 import { SeccionExplorador, type TemaMenu } from "@/components/legacy/SeccionExplorador";
 import { PrevNext, SectionSearch, SectionTiles, countBelow, flattenTree, sacarFichas } from "@/components/legacy/SectionParts";
+import { FICHAS_MAX } from "@/components/legacy/temas";
 import { journeyPhotos } from "@/content/scroll-world";
 import { getPageOverride } from "@/lib/cms/paginas";
 import { getCopias } from "@/lib/cms/documentos-copia";
@@ -119,11 +120,8 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
   if (isLanding) {
     const branches = section.tree.filter((n) => n.key !== key);
     const pages = branches.reduce((a, n) => a + 1 + countBelow(n), 0);
-    // Con cientos de páginas, las primeras van como fichas y el resto como lista simple (si no, la portada pesaba más de 1 MB).
-    const FICHAS_MAX = 36;
-    const partir = branches.length > FICHAS_MAX + 12;
-    const destacadas = partir ? branches.slice(0, FICHAS_MAX) : branches;
-    const restantes = partir ? branches.slice(FICHAS_MAX) : [];
+    // Con pocos temas van como fichas; con muchos (cientos), como una lista con filtro (lo decide SectionTiles).
+    const comoLista = branches.length + fichas.length > FICHAS_MAX;
     // Menú de temas en vertical: al elegir uno, su página se muestra al lado (SeccionExplorador). Las fichas del constructor suman temas con enlace.
     const aTema = (n: NavNode): TemaMenu => ({
       clave: n.key,
@@ -146,20 +144,9 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
           <section aria-labelledby="hub-explorar">
             <div className="hub-head">
               <h2 id="hub-explorar">Explore {section.label}</h2>
-              <p>Elija un tema. Cada ficha muestra lo que encontrará dentro.</p>
+              <p>{comoLista ? `Escriba en el filtro para encontrar una de las ${pages} páginas.` : "Elija un tema. Cada ficha muestra lo que encontrará dentro."}</p>
             </div>
-            <SectionTiles nodes={destacadas} slug={slug} custom={custom} extras={fichas} />
-            {restantes.length > 0 && (
-              <details className="hub-resto">
-                <summary>Ver las {restantes.length} páginas restantes</summary>
-                <ul>
-                  {restantes.map((n, i) => {
-                    const h = n.key ? legacyHref(slug, n.key) : n.href;
-                    return <li key={`${n.label}-${i}`}>{h ? <Link href={h}>{n.label}</Link> : n.label}</li>;
-                  })}
-                </ul>
-              </details>
-            )}
+            <SectionTiles nodes={branches} slug={slug} custom={custom} extras={fichas} etiqueta={section.label} />
           </section>
         )}
       </>
@@ -235,7 +222,7 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
     kids.length > 0 || fichas.length > 0 ? (
       <section className="art-kids" aria-labelledby="art-kids-h">
         <h2 id="art-kids-h">Dentro de {here?.label}</h2>
-        <SectionTiles nodes={kids} slug={slug} custom={custom} extras={fichas} />
+        <SectionTiles nodes={kids} slug={slug} custom={custom} extras={fichas} dentro etiqueta={here?.label ?? section.label} />
       </section>
     ) : null;
   const minutos = Math.max(1, Math.round(page.blocks.reduce((n, bl) => n + (bl.text ?? "").split(/\s+/).filter(Boolean).length, 0) / 200));
@@ -273,7 +260,7 @@ export async function LegacySectionPage({ slug, ruta }: { slug: string; ruta: st
                 {(kids.length > 0 || fichas.length > 0) && (
                   <section className="art-kids" aria-labelledby="art-kids-h">
                     <h2 id="art-kids-h">Dentro de {here?.label}</h2>
-                    <SectionTiles nodes={kids} slug={slug} custom={custom} extras={fichas} />
+                    <SectionTiles nodes={kids} slug={slug} custom={custom} extras={fichas} dentro etiqueta={here?.label ?? section.label} />
                   </section>
                 )}
 

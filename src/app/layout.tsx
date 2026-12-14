@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Playfair_Display, Spectral } from "next/font/google";
 import "./globals.css";
 import "./funciones.css";
+import "./temas.css";
 import { MARCA_CSS } from "@/lib/design/marca-css";
 import "./templates.css";
 import { Header } from "@/components/layout/Header";

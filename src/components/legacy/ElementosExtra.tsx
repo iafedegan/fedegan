@@ -9,7 +9,7 @@ import { Comparacion, CuentaRegresiva } from "./ElementosInteractivos";
 import { ICONOS_CARACT } from "./iconos-caracteristicas";
 import { Inline } from "./Inline";
 import { Pestanas } from "./Pestanas";
-import { FichaExtra } from "./SectionParts";
+import { TemasGrid } from "./TemasGrid";
 import { botonClase, botonForma, enlaceSeguro, esExterno, imagenSegura, Parrafos, Vinculo } from "./comun";
 
 // Los elementos descritos por esquema (src/lib/cms/elementos.ts), tal como se ven en el sitio. Reciben los datos ya limpios
@@ -380,10 +380,11 @@ function Caracteristicas({ d }: { d: Datos }) {
 // Una ficha de tema suelta (en el editor y en páginas sin cuadrícula de temas); en las secciones se suma a la cuadrícula.
 function FichaSuelta({ d }: { d: Datos }) {
   if (!t(d.titulo)) return null;
+  const enlace = enlaceSeguro(t(d.enlace));
   return (
-    <ol className="hub-grid my-6 max-w-md">
-      <FichaExtra ficha={{ titulo: t(d.titulo), texto: t(d.texto), enlace: t(d.enlace) }} numero={1} />
-    </ol>
+    <div className="my-6 max-w-md">
+      <TemasGrid temas={[{ titulo: t(d.titulo), ...(t(d.texto) ? { texto: t(d.texto) } : {}), ...(enlace ? { href: enlace } : {}), ...(enlace && esExterno(enlace) ? { externo: true } : {}), total: 0, hijos: [] }]} />
+    </div>
   );
 }
 

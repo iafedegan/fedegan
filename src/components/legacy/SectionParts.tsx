@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from "lucide-react";
-import { HubExpand, type HubLink } from "@/components/legacy/HubExpand";
+import { ArrowLeft, ArrowRight, Search } from "lucide-react";
+import { TemasGrid, TemasLista } from "@/components/legacy/TemasGrid";
+import { FICHAS_MAX, type EnlaceTema, type Tema } from "@/components/legacy/temas";
 import { excerptOf, getLegacyPage, legacyHref, type LegacyBlock, type LegacyPage, type NavNode } from "@/content/legacy";
 import { enlaceSeguro, esExterno } from "@/components/legacy/comun";
 
@@ -18,16 +18,14 @@ export function SectionSearch({ label, className = "" }: { label: string; classN
   );
 }
 
-// Una ficha lleva a lo sumo MAX_ENLACES páginas por lista; si hay más, el último enlace abre la página de la rama (el HTML no puede crecer sin límite).
-const MAX_ENLACES = 40;
-const toLinks = (nodes: NavNode[], slug: string, verTodas?: string): HubLink[] => {
-  const lista: HubLink[] = nodes.slice(0, MAX_ENLACES).map((n) => {
+// El árbol de páginas de un tema, listo para el navegador (que lo filtra y lo muestra por tandas).
+const aEnlaces = (nodes: NavNode[], slug: string): EnlaceTema[] =>
+  nodes.map((n) => {
     const href = n.key ? legacyHref(slug, n.key) : n.href;
-    return { label: n.label, href, external: !n.key && /^https?:\/\//.test(n.href ?? ""), children: n.children ? toLinks(n.children, slug, href) : undefined };
+    const externo = !n.key && /^https?:\/\//.test(n.href ?? "");
+    const hijos = n.children?.length ? aEnlaces(n.children, slug) : undefined;
+    return { label: n.label, ...(href ? { href } : {}), ...(externo ? { externo: true } : {}), ...(hijos ? { hijos } : {}) };
   });
-  if (nodes.length > MAX_ENLACES && verTodas) lista.push({ label: `Ver las ${nodes.length} páginas →`, href: verTodas });
-  return lista;
-};
 
 // Entrada de la sección: celda de texto con número, título, extracto y cuántas páginas trae. Sin fotos repetidas: se escanea rápido.
 export type Ficha = { titulo: string; texto: string; enlace: string };
@@ -47,98 +45,27 @@ export function sacarFichas(blocks: LegacyBlock[]): { fichas: Ficha[]; resto: Le
   return { fichas, resto };
 }
 
-// Una ficha armada a mano: igual que las automáticas, con su título, descripción y enlace.
-export function FichaExtra({ ficha, numero }: { ficha: Ficha; numero: number }) {
-  const externo = esExterno(ficha.enlace);
-  const cuerpo = (
-    <>
-      <span className="hub-no" aria-hidden>{String(numero).padStart(2, "0")}</span>
-      <h3 className="hub-name">{ficha.titulo}</h3>
-      {ficha.texto && <span className="hub-text">{ficha.texto}</span>}
-      <span className="hub-foot">
-        {externo ? "Sitio externo" : "Abrir"}
-        {externo ? <ArrowUpRight size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
-      </span>
-    </>
-  );
-  const style = { ["--i" as string]: (numero - 1) % 8 } as CSSProperties;
-  return (
-    <li style={style}>
-      {externo ? (
-        <a href={ficha.enlace} target="_blank" rel="noopener noreferrer" className="hub-cell">{cuerpo}</a>
-      ) : (
-        <Link href={ficha.enlace} className="hub-cell">{cuerpo}</Link>
-      )}
-    </li>
-  );
-}
+/** ¿Se muestran como una lista con filtro y no como fichas? Con muchos temas, o (dentro de una página) con muchas páginas sueltas. */
+export const usaLista = (temas: { hijos: unknown[] }[], dentro = false) => temas.length > FICHAS_MAX || (dentro && temas.length > 8 && temas.every((t) => t.hijos.length === 0));
 
-export function SectionTiles({ nodes, slug, custom = {}, extras = [] }: { nodes: NavNode[]; slug: string; custom?: Record<string, LegacyPage>; extras?: Ficha[] }) {
-  return (
-    <ol className="hub-grid">
-      {nodes.map((n, i) => {
-        const kids = n.children ?? [];
-        const total = countBelow(n);
-        const href = n.key ? legacyHref(slug, n.key) : n.href;
-        const page = n.key ? (getLegacyPage(n.key) ?? custom[n.key] ?? null) : null;
-        const text = page ? excerptOf(page, 170).replace(/\*\*/g, "") : "";
-        const external = !n.key && /^https?:\/\//.test(n.href ?? "");
-        const style = { ["--i" as string]: i % 8 } as CSSProperties;
-        const head = (
-          <>
-            <span className="hub-no" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
-            <h3 className="hub-name">{n.label}</h3>
-          </>
-        );
-        const foot = (
-          <span className="hub-foot">
-            {total > 0 ? `${total} ${total === 1 ? "página" : "páginas"}` : external ? "Sitio externo" : "Abrir"}
-            {external ? <ArrowUpRight size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
-          </span>
-        );
-        return (
-          <li key={`${n.label}-${i}`} style={style}>
-            {total > 0 && !external ? (
-              <HubExpand head={head} text={text} count={total} href={href} items={toLinks(kids, slug, href)} />
-            ) : href ? (
-              external ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="hub-cell">
-                  {head}
-                  {text && <span className="hub-text">{text}</span>}
-                  {foot}
-                </a>
-              ) : (
-                <Link href={href} className="hub-cell">
-                  {head}
-                  {text && <span className="hub-text">{text}</span>}
-                  {foot}
-                </Link>
-              )
-            ) : (
-              // Encabezado sin página propia: se muestra como grupo con sus enlaces.
-              <div className="hub-cell hub-group">
-                {head}
-                <ul className="hub-links">
-                  {kids.slice(0, 6).map((k) => {
-                    const kh = k.key ? legacyHref(slug, k.key) : k.href;
-                    return (
-                      <li key={k.label}>
-                        {kh ? (k.key || kh.startsWith("/") ? <Link href={kh}>{k.label}</Link> : <a href={kh} target="_blank" rel="noopener noreferrer">{k.label}</a>) : <span>{k.label}</span>}
-                      </li>
-                    );
-                  })}
-                  {kids.length > 6 && <li className="hub-more">+{kids.length - 6} más</li>}
-                </ul>
-              </div>
-            )}
-          </li>
-        );
-      })}
-      {extras.map((f, j) => (
-        <FichaExtra key={`extra-${j}`} ficha={f} numero={nodes.length + j + 1} />
-      ))}
-    </ol>
-  );
+/**
+ * Los temas de una sección (o de una página): fichas con lo que trae cada tema y, si son muchos, una lista con filtro.
+ * `dentro` es para las páginas de contenido («Dentro de…»), donde las páginas sueltas van mejor en lista que en fichas.
+ */
+export function SectionTiles({ nodes, slug, custom = {}, extras = [], dentro = false, etiqueta = "esta sección" }: { nodes: NavNode[]; slug: string; custom?: Record<string, LegacyPage>; extras?: Ficha[]; dentro?: boolean; etiqueta?: string }) {
+  const temas: Tema[] = nodes.map((n) => {
+    const externo = !n.key && /^https?:\/\//.test(n.href ?? "");
+    const href = n.key ? legacyHref(slug, n.key) : n.href;
+    const page = n.key ? (getLegacyPage(n.key) ?? custom[n.key] ?? null) : null;
+    const texto = page ? excerptOf(page, 170).replace(/\*\*/g, "") : "";
+    // Un tema que es un sitio externo no trae páginas propias.
+    const hijos = externo ? [] : aEnlaces(n.children ?? [], slug);
+    return { titulo: n.label, ...(href ? { href } : {}), ...(externo ? { externo: true } : {}), ...(texto ? { texto } : {}), total: externo ? 0 : countBelow(n), hijos };
+  });
+  // Las fichas armadas a mano en el constructor se suman al final, con su título, su descripción y su enlace.
+  for (const f of extras) temas.push({ titulo: f.titulo, href: f.enlace, ...(esExterno(f.enlace) ? { externo: true } : {}), ...(f.texto ? { texto: f.texto } : {}), total: 0, hijos: [] });
+  if (temas.length === 0) return null;
+  return usaLista(temas, dentro) ? <TemasLista temas={temas} etiqueta={etiqueta} /> : <TemasGrid temas={temas} />;
 }
 
 export type FlatPage = { label: string; href: string };
