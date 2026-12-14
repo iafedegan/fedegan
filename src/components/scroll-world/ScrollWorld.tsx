@@ -94,6 +94,12 @@ export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneySce
     return [...fijas.flatMap((id) => ord.filter((s) => s.id === id)), ...ord.filter((s) => !fijas.includes(s.id))];
   }, [base, usoTxt]);
   const K = scenes.length - 1;
+  // Orden de la lista lateral: «Zona de pagos» arriba de «Inicio», ambas fijas (no se reordenan por uso). El recorrido, en cambio,
+  // sigue empezando por «Inicio»: solo cambia cómo se muestran en la lista (cada botón conserva el número de su escena).
+  const ordenLista = useMemo(() => {
+    const peso = (i: number) => (scenes[i].id === "pagos" ? -2 : scenes[i].id === "inicio" ? -1 : i);
+    return scenes.map((_, i) => i).sort((x, y) => peso(x) - peso(y));
+  }, [scenes]);
   const desk = useSyncExternalStore(suscribirAncho, esEscritorio, () => true);
   const hayBanner = banners.some((b) => b.on !== false && b.image);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -424,7 +430,9 @@ export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneySce
             <span ref={counterRef} className="sw-counter" aria-hidden>
               {two(1)} / {two(K + 1)}
             </span>
-            {scenes.map((s, i) => (
+            {ordenLista.map((i) => {
+              const s = scenes[i];
+              return (
               <div key={s.id} data-id={s.id} className="sw-item" style={{ "--acc": s.accent } as React.CSSProperties} onMouseEnter={() => verCard(i)} onMouseLeave={ocultarCard} onFocus={() => verCard(i)} onBlur={ocultarCard}>
                 <button
                   ref={(el) => {
@@ -448,7 +456,8 @@ export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneySce
                   </ul>
                 )}
               </div>
-            ))}
+              );
+            })}
           </nav>
         </div>
       </div>
