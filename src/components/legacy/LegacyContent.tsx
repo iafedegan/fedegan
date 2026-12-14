@@ -67,6 +67,11 @@ function embedInfo(raw: string): EmbedInfo {
     const file = u.searchParams.get("url")!;
     return { kind: "link", src: raw, href: file, title: "Documento", hint: decodeURIComponent(file.split("/").pop() ?? "Abrir documento") };
   }
+  // El visor de Office envuelve el archivo en «src»: se usa el archivo real (si no, la tarjeta se llamaba «embed»).
+  if (host === "view.officeapps.live.com" && u.searchParams.get("src")) {
+    const file = u.searchParams.get("src")!;
+    return { kind: "link", src: raw, href: file, title: "Documento", hint: decodeURIComponent(file.split("/").pop() ?? "Abrir documento") };
+  }
   if (host.includes("slideshare")) return { kind: "link", src: raw, href: raw, title: "Presentación", hint: "Se abre en SlideShare." };
   if (host.includes("heyzine")) return { kind: "link", src: raw, href: raw, title: "Publicación interactiva", hint: "Se abre en una pestaña nueva." };
   if (host.endsWith("tableau.com")) return { kind: "link", src: raw, href: raw, title: "Tablero interactivo", hint: "Indicadores de seguimiento · se abre en Tableau Public." };

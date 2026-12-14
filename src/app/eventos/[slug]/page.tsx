@@ -43,19 +43,22 @@ export default async function EventoDetailPage({ params }: { params: Promise<{ s
           // eslint-disable-next-line @next/next/no-img-element
           <img src={event.coverImage} alt="" className="mb-6 aspect-[16/7] w-full rounded-[var(--radius-lg)] object-cover" />
         )}
-        <Card accent={accent} hover={false}>
-          <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:p-9">
-            <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-[var(--radius-lg)] border border-[rgba(var(--acc-rgb),0.45)] bg-[rgba(var(--acc-rgb),0.12)] text-[rgb(var(--acc-rgb))]">
-              <span className="text-xs font-bold uppercase tracking-[0.16em]">{event.month}</span>
-              <span className="font-[var(--font-display)] text-5xl font-bold leading-none text-[var(--text)]">{event.day}</span>
+        {/* La tarjeta va en su propio contenedor: sin él se estiraba al alto de toda la columna y quedaba un recuadro vacío. */}
+        <div>
+          <Card accent={accent} hover={false}>
+            <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:p-9">
+              <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-[var(--radius-lg)] border border-[rgba(var(--acc-rgb),0.45)] bg-[rgba(var(--acc-rgb),0.12)] text-[rgb(var(--acc-rgb))]">
+                <span className="text-xs font-bold uppercase tracking-[0.16em]">{event.month}</span>
+                <span className="font-[var(--font-display)] text-5xl font-bold leading-none text-[var(--text)]">{event.day}</span>
+              </div>
+              <div className="flex flex-col gap-3">
+                <Badge tone="neutral" className="self-start">{event.kind}</Badge>
+                <p className="flex items-center gap-2 text-[var(--text-muted)]"><Clock size={16} className="text-[rgb(var(--acc-rgb))]" /> {event.time}</p>
+                <p className="flex items-center gap-2 text-[var(--text-muted)]"><MapPin size={16} className="text-[rgb(var(--acc-rgb))]" /> {event.place}</p>
+              </div>
             </div>
-            <div className="flex flex-col gap-3">
-              <Badge tone="neutral" className="self-start">{event.kind}</Badge>
-              <p className="flex items-center gap-2 text-[var(--text-muted)]"><Clock size={16} className="text-[rgb(var(--acc-rgb))]" /> {event.time}</p>
-              <p className="flex items-center gap-2 text-[var(--text-muted)]"><MapPin size={16} className="text-[rgb(var(--acc-rgb))]" /> {event.place}</p>
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
         <p className="mt-8 text-lg leading-relaxed text-[var(--text-muted)]">{event.description}</p>
         <Button className="mt-8">
           <CalendarPlus size={16} /> Agregar a mi calendario

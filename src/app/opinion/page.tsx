@@ -91,19 +91,19 @@ export default async function OpinionPage({ searchParams }: { searchParams: Prom
         <p className="mt-10 text-[var(--text-muted)]">No hay columnas para esa búsqueda.</p>
       ) : (
         <>
-          <ul className="mt-6 grid auto-rows-fr gap-x-5 md:grid-cols-2">
+          <ul className="mt-6 grid auto-rows-fr grid-cols-1 gap-x-5 md:grid-cols-2">
             {visibles.map((x) => (
               <li key={x.slug} className="py-2.5">
-                <Link href={`/noticias/${x.slug}`} className="group flex h-full items-center gap-5 rounded-[1rem] border border-[var(--border)] bg-[var(--surface-solid)] p-5 transition-colors hover:border-[var(--fg-lime-500)]">
+                <Link href={`/noticias/${x.slug}`} className="group flex h-full items-center gap-3.5 rounded-[1rem] border border-[var(--border)] bg-[var(--surface-solid)] p-4 sm:gap-5 sm:p-5 transition-colors hover:border-[var(--fg-lime-500)]">
                   {x.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={x.image} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-full border border-[var(--border-strong)] object-cover" />
+                    <img src={x.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-full border border-[var(--border-strong)] object-cover sm:h-20 sm:w-20" />
                   ) : (
-                    <span aria-hidden className="h-20 w-20 shrink-0 rounded-full bg-[var(--surface-2)]" />
+                    <span aria-hidden className="h-16 w-16 shrink-0 rounded-full bg-[var(--surface-2)] sm:h-20 sm:w-20" />
                   )}
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold uppercase tracking-[0.14em] text-[var(--fg-lime-400)]">{x.author}</span>
-                    <span className="mt-1 line-clamp-3 font-[var(--font-display)] text-2xl font-bold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--fg-lime-400)]">{x.title}</span>
+                    <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fg-lime-400)] sm:text-sm">{x.author}</span>
+                    <span className="mt-1 line-clamp-3 font-[var(--font-display)] text-lg font-bold leading-snug sm:text-2xl text-[var(--text)] transition-colors group-hover:text-[var(--fg-lime-400)]">{x.title}</span>
                     <span className="mt-2 block text-sm text-[var(--text-muted)]">{x.date}</span>
                   </span>
                 </Link>

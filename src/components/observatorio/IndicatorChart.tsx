@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import type { Indicador } from "@/lib/estadisticas/tipos";
 import { PALETTE, etiqueta, fmtValor, nf, ticks, unidadLimpia } from "./format";
 
 type Forma = "linea" | "area" | "barras";
-const W = 880;
-const H = 340;
-const M = { l: 80, r: 14, t: 14, b: 34 };
+const ANCHO = 880;
+const ALTO = 340;
 
 // Gráfica interactiva de un indicador: periodo, tipo de gráfica, series, tabla y exportación a CSV.
 export function IndicatorChart({ ind }: { ind: Indicador }) {
@@ -24,6 +23,16 @@ export function IndicatorChart({ ind }: { ind: Indicador }) {
   });
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // Ancho real de la gráfica: en pantallas angostas se dibuja a ese tamaño para que los números se lean
+  // (encoger el dibujo de 880 los dejaba de 4 px en un celular).
+  const [ancho, setAncho] = useState(ANCHO);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [vista]);
 
   const total = ind.periodos.length;
   const desde = rango && rango < total ? total - rango : 0;
@@ -46,11 +55,18 @@ export function IndicatorChart({ ind }: { ind: Indicador }) {
   }, [series, forma]);
 
   const n = periodos.length;
+  const angosta = ancho > 0 && ancho < ANCHO;
+  const W = angosta ? ancho : ANCHO;
+  const H = angosta ? Math.max(240, Math.round((ancho * ALTO) / ANCHO)) : ALTO;
+  const marca = (t: number) => nf(t, Math.abs(t) < 10 && t % 1 !== 0 ? 1 : 0);
+  const M = { l: angosta ? Math.min(80, Math.ceil(Math.max(...ejeY.map((t) => marca(t).length)) * 6.7) + 14) : 80, r: 14, t: 14, b: 34 };
   const iw = W - M.l - M.r;
   const ih = H - M.t - M.b;
   const x = (i: number) => (forma === "barras" ? M.l + (iw / n) * (i + 0.5) : M.l + (n > 1 ? (iw * i) / (n - 1) : iw / 2));
   const y = (v: number) => M.t + ih - ((v - min) / (max - min || 1)) * ih;
-  const paso = Math.max(1, Math.ceil(n / 7));
+  // En pantallas angostas caben menos fechas: se calcula según lo que mide la más larga.
+  const caben = angosta ? Math.max(2, Math.min(7, Math.floor(iw / (Math.max(...periodos.map((p) => etiqueta(p).length)) * 6.6 + 14)))) : 7;
+  const paso = Math.max(1, Math.ceil(n / caben));
 
   function mover(e: React.PointerEvent<SVGSVGElement>) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -134,7 +150,7 @@ export function IndicatorChart({ ind }: { ind: Indicador }) {
                 <g key={t}>
                   <line x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity="0.12" />
                   <text x={M.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fontFamily="var(--font-mono)" fill="currentColor" fillOpacity="0.62">
-                    {nf(t, Math.abs(t) < 10 && t % 1 !== 0 ? 1 : 0)}
+                    {marca(t)}
                   </text>
                 </g>
               ))}
@@ -156,7 +172,8 @@ export function IndicatorChart({ ind }: { ind: Indicador }) {
                     return series.map((s, k) => {
                       const v = s.valores[i];
                       if (!Number.isFinite(v)) return null;
-                      return <rect key={`${p}-${s.nombre}`} x={x(i) - bw / 2 + w * k + 1} y={Math.min(y(v), y(Math.max(min, 0)))} width={Math.max(1, w - 2)} height={Math.abs(y(v) - y(Math.max(min, 0)))} rx="2" fill={s.color} fillOpacity={hover === null || hover === i ? 0.95 : 0.45} />;
+                      const hueco = angosta ? Math.min(2, w * 0.2) : 2;
+                      return <rect key={`${p}-${s.nombre}`} x={x(i) - bw / 2 + w * k + hueco / 2} y={Math.min(y(v), y(Math.max(min, 0)))} width={Math.max(1, w - hueco)} height={Math.abs(y(v) - y(Math.max(min, 0)))} rx="2" fill={s.color} fillOpacity={hover === null || hover === i ? 0.95 : 0.45} />;
                     });
                   })
                 : series.map((s, k) => {
@@ -174,7 +191,7 @@ export function IndicatorChart({ ind }: { ind: Indicador }) {
             </svg>
           )}
           {hover !== null && series.length > 0 && (
-            <div className="pointer-events-none absolute top-3 z-10 min-w-[10rem] rounded-[0.25rem] border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-2 text-xs shadow-[0_14px_30px_-16px_rgba(0,0,0,0.8)]" style={{ left: `${Math.min(78, Math.max(2, (hoverX / W) * 100 - 6))}%` }}>
+            <div className="pointer-events-none absolute top-3 z-10 min-w-[10rem] rounded-[0.25rem] border border-[var(--border-strong)] bg-[var(--surface-solid)] px-3 py-2 text-xs shadow-[0_14px_30px_-16px_rgba(0,0,0,0.8)]" style={hoverX > W / 2 ? { right: `${Math.max(2, (1 - hoverX / W) * 100 + 3)}%` } : { left: `${Math.max(2, (hoverX / W) * 100 + 3)}%` }}>
               <p className="mb-1 font-bold text-[var(--text)]">{periodos[hover]}</p>
               {series.map((s) => (
                 <p key={s.nombre} className="flex items-center justify-between gap-4">

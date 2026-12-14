@@ -2095,6 +2095,8 @@ header[data-region="navbar"] {
   border-bottom: 0;
 }
 header[data-region="navbar"] .nv-link { color: #10240f; }
+/* «Buscar» de la barra verde: el botón es verde muy oscuro, así que la letra va dorada (antes no se leía). */
+[data-site-chrome]:not([data-template]) header[data-region="navbar"] form[role="search"] button[type="submit"] { color: #f0d58a; }
 header[data-region="navbar"] .nv-link:hover, header[data-region="navbar"] .nv-active { color: #10240f; }
 header[data-region="navbar"] .nv-brand {
   display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; overflow: hidden;
@@ -2295,6 +2297,8 @@ html:not([data-theme="esmeralda"]) .tl-item::before { background: #b08f4f; box-s
   content: counter(sec, decimal-leading-zero); display: inline-grid; place-items: center; flex: none; min-width: 2.4rem; height: 2rem; margin: 0; padding: 0 0.6rem;
   border-radius: 0.6rem; background: linear-gradient(135deg, #b98f35, #f0d58a); color: #071b13; font: 800 0.78rem/1 var(--font-body); letter-spacing: 0.08em;
 }
+/* El primer subtítulo del artículo no lleva el espacio de separación entre apartados. */
+.doc-grid2 > .doc-content > div > section:first-child > h2:first-child { margin-top: 0; }
 .doc-grid2 > .doc-content h3 { margin: 2.2rem 0 0.7rem; padding-left: 0.9rem; border-left: 3px solid #d8b558; font: 700 1.3rem/1.25 var(--font-display); }
 .doc-grid2 > .doc-content h3::before { content: none; }
 
@@ -2561,10 +2565,14 @@ header[data-region="navbar"]::before { content: none; }
   [data-site-chrome]:not([data-inicio]) .mh .mh-title { font-size: 1.35rem; }
   [data-site-chrome]:not([data-inicio]) .mh .mh-gem { width: 2.5rem; height: 2.5rem; }
   .doc-grid2 > .doc-content { padding: 1.2rem 1rem 1.4rem; border-radius: 1.2rem; }
-  .doc-grid2 > .doc-content .ix-lead { padding: 0.9rem 0.9rem 0.9rem 2.7rem; font-size: 1.05rem; line-height: 1.6; }
-  .doc-grid2 > .doc-content .ix-lead::before { left: 0.55rem; top: 0.05rem; font-size: 3rem; }
+  /* Cita de entrada: las comillas van arriba y el texto usa todo el ancho (con «p.» para ganarle a p.read). */
+  .doc-grid2 > .doc-content p.ix-lead { padding: 2.2rem 1rem 1rem; font-size: 1.05rem; line-height: 1.6; }
+  .doc-grid2 > .doc-content p.ix-lead::before { left: 0.8rem; top: 0.3rem; font-size: 2.8rem; }
   .doc-wrap { margin-top: -1.2rem; padding-bottom: 2.5rem; }
   .mx-hero.ed-head.ed-band .ed-title { font-size: clamp(1.7rem, 8vw, 2.2rem) !important; }
+  .mx-hero.ed-head.ed-band .ed-deck { font: 500 0.92rem/1.45 var(--font-body); letter-spacing: 0.01em; text-transform: none; -webkit-line-clamp: 4; }
+  /* La última miga (la página actual) repite el título que va justo debajo. */
+  .ed-crumb > span + span:last-child:has(> [aria-current="page"]) { display: none; }
 }
 
 /* ======================================================================

@@ -183,7 +183,7 @@ dialog.doc-modal[open] { display: block; animation: doc-in 0.22s ease-out; }
 .doc-modal-in { display: flex; flex-direction: column; height: 100%; }
 .doc-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem 0.8rem 1.2rem; border-bottom: 1px solid #e1e6dc; }
 .doc-modal-tit { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
-.doc-modal-tit strong { font: 700 1.02rem/1.25 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.doc-modal-tit strong { color: #10240f; font: 700 1.02rem/1.25 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .doc-modal-act { display: flex; align-items: center; gap: 0.6rem; flex: none; }
 .doc-close { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid #dfe5da; border-radius: 50%; background: #fff; color: #10240f; cursor: pointer; }
 .doc-close:hover { background: #10240f; color: #fff; }
@@ -256,6 +256,8 @@ html .hub-wrap > .hub-panel[hidden] { display: none; }
 .ev-cifra { display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.1rem; border-radius: 1.2rem; background: #fff; border: 1px solid #e3eadc; box-shadow: 0 10px 26px -20px rgba(16, 36, 15, 0.5); }
 .ev-cifra-ico { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 0.9rem; background: #eef8e6; color: #3d7a22; flex: none; }
 .ev-cifra b { display: block; font: 800 1.55rem/1.05 var(--font-display); color: #10240f; } .ev-cifra small { display: block; margin-top: 0.15rem; font-size: 0.78rem; color: #5d6e65; }
+/* Celulares: el icono va arriba de la cifra para que «Gratis» y «certificado» no se salgan de la tarjeta. */
+@media (max-width: 479px) { .ev-cifra { flex-direction: column; align-items: flex-start; gap: 0.55rem; padding: 0.9rem; } }
 .ev-eyebrow { display: inline-block; font: 800 0.74rem/1 var(--font-body); letter-spacing: 0.16em; text-transform: uppercase; color: #3d7a22; }
 .ev-paso { position: relative; padding: 1.6rem 1.5rem 1.7rem; border-radius: 1.5rem; background: #f7faf4; border: 1px solid #e3eadc; transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s; }
 .ev-paso:hover { transform: translateY(-3px); border-color: #72bf44; box-shadow: 0 22px 40px -28px rgba(16, 36, 15, 0.55); }
