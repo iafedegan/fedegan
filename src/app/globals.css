@@ -2689,7 +2689,8 @@ header[data-region="navbar"]::before { content: none; }
 .sw-banner[data-on="si"] { opacity: 1; visibility: visible; transition: opacity 0.5s ease, visibility 0s; }
 .sw-banner .car { width: 100%; height: 100%; border-radius: 0 !important; background: transparent; }
 .sw-banner .car-track { height: 100%; }
-.sw-banner .car-text { max-width: min(40rem, 56%); padding-bottom: 5rem; }
+/* El texto y el botón suben lo que la escena se sale por abajo (--sw-cut) más un poco: quedan en la parte media-alta de lo que se ve, no pegados abajo. */
+.sw-banner .car-text { max-width: min(40rem, 56%); padding-bottom: calc(8.5rem + var(--sw-cut, 0px)); }
 @media (max-width: 1023.98px) { .sw-banner { display: none; } }
 /* La escena es más alta que la pantalla hasta que se ancla: los controles suben lo que ella se sale (--sw-cut). */
 .sw-banner .car-bar { bottom: calc(1.6rem + var(--sw-cut, 0px)); }
