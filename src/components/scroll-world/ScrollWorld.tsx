@@ -128,7 +128,7 @@ export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: 
       window.removeEventListener("scroll", listo);
     };
   }, [desk]);
-  // Escritorio: la tarjeta solo aparece (al centro) mientras se apunta a una sección de la lista.
+  // Escritorio: la tarjeta aparece mientras se apunta a una sección de la lista…
   const [hover, setHover] = useState<number | null>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
   const verCard = useCallback((i: number) => {
@@ -138,6 +138,26 @@ export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: 
   const ocultarCard = useCallback(() => {
     window.clearTimeout(hoverTimer.current);
     hoverTimer.current = window.setTimeout(() => setHover(null), 250);
+  }, []);
+  // …y, al desplazarse, cada sección se anuncia con un aviso pequeño (sin botón) que se retira solo.
+  const [aviso, setAviso] = useState(false);
+  const avisoTimer = useRef<number | undefined>(undefined);
+  const avisoArmado = useRef(false);
+  useEffect(() => {
+    if (!desk) return;
+    // Se arma tras un instante para no anunciar la escena de carga o de restauración de la página.
+    const t = window.setTimeout(() => { avisoArmado.current = true; }, 900);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(avisoTimer.current);
+      avisoArmado.current = false;
+    };
+  }, [desk]);
+  const anunciar = useCallback(() => {
+    if (!avisoArmado.current) return;
+    setAviso(true);
+    window.clearTimeout(avisoTimer.current);
+    avisoTimer.current = window.setTimeout(() => setAviso(false), 3200);
   }, []);
   const shown = hover ?? current;
   const sc = scenes[shown];
@@ -190,6 +210,7 @@ export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: 
       if (idx !== activeIdx) {
         activeIdx = idx;
         setCurrent(idx);
+        anunciar();
         if (pending.current !== null) {
           if (pending.current === idx) pending.current = null;
         } else if (openRef.current !== null && openRef.current !== idx) {
@@ -243,7 +264,7 @@ export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: 
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [K, scenes, desk]);
+  }, [K, scenes, desk, anunciar]);
 
   // Mientras la escena aún no está anclada, su parte baja queda fuera de la pantalla: la lista y la card se suben
   // esa cantidad para que siempre se vean completas.
@@ -386,7 +407,7 @@ export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: 
 
 
           {/* En «Inicio» con carrusel no hay tarjeta: el texto y los botones son los de la diapositiva. «Zona de pagos» tampoco lleva tarjeta: sus opciones salen del botón del índice. */}
-          <div className={`sw-center${hover === null ? " is-idle" : ""}`} hidden={(hayBanner && shown === 0) || sc.id === "pagos"} onMouseEnter={() => verCard(shown)} onMouseLeave={ocultarCard}>
+          <div className={`sw-center${hover === null ? (aviso ? " is-aviso" : " is-idle") : ""}`} hidden={(hayBanner && shown === 0) || sc.id === "pagos"} onMouseEnter={() => verCard(shown)} onMouseLeave={ocultarCard}>
             <div
               className="sw-panel"
               style={{ "--acc": sc.accent } as React.CSSProperties}
