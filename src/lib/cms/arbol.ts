@@ -147,6 +147,7 @@ function grupoCabecera(): ArbolNodo {
 function grupoPortada(preguntas: PreguntaRow[]): ArbolNodo {
   const kids = [
     ficha("home-carrusel", "Carrusel de portada (banners)", "/", { editHref: "/admin/diseno", nota: "Diseño → Publicidad" }),
+    ficha("home-barra", "Barra lateral de la portada (secciones y orden)", "/", { editHref: "/admin/barra-inicio", nota: "Activar, desactivar y reordenar" }),
     ficha("home-accesos", "Accesos rápidos y tarjetas de inicio", "/", { nota: FIJO }),
     ficha("home-noticias", "Noticias destacadas (CONtexto)", "/noticias", { editHref: "/admin/apis", nota: "Vienen de CONtexto" }),
     ficha("home-publicaciones", "Publicaciones", "/publicaciones", { editHref: "/admin/publicaciones" }),

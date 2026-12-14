@@ -1,4 +1,6 @@
 import { getNav, getPartners, getPisos } from "@/lib/cms/content";
+import { getBarraInicio } from "@/lib/cms/barra-inicio";
+import { aplicarBarra, hayBarraConfigurada } from "@/lib/barra-inicio";
 import { getHomeNews, getSecciones } from "@/lib/contexto";
 import { getPublishedDesign } from "@/lib/design/store";
 import { journeyPhotos } from "@/content/scroll-world";
@@ -193,14 +195,24 @@ export async function getJourneyScenes(): Promise<JourneyScene[]> {
   return scenes;
 }
 
+/**
+ * Lo que ya está en el menú principal no se repite en el recorrido (ni en su índice lateral ni con su foto).
+ * FNG y FEP se quedan en el índice lateral aunque estén en el menú: pidieron tenerlos ahí.
+ */
+export const yaEnMenuPrincipal = (sc: { id: string; href: string; nombre: string }, nav: { href: string; label: string }[]) =>
+  !["fng", "fep", "pagos"].includes(sc.id) && nav.some((n) => n.href === sc.href || n.label.toLowerCase() === sc.nombre.toLowerCase());
+
 export async function PortalJourney() {
   const scenes = await getJourneyScenes();
   if (scenes.length < 2) return null;
-  // Lo que ya está en el menú principal no se repite en el recorrido (ni en su índice lateral ni con su foto).
-  const [nav, design] = await Promise.all([getNav(), getPublishedDesign()]);
-  // FNG y FEP se quedan en el índice lateral aunque estén en el menú: pidieron tenerlos ahí.
-  const enMenu = (sc: JourneyScene) => !["fng", "fep", "pagos"].includes(sc.id) && nav.some((n) => n.href === sc.href || n.label.toLowerCase() === sc.nombre.toLowerCase());
-  const visibles = scenes.filter((sc) => !enMenu(sc));
+  const [nav, design, barra] = await Promise.all([getNav(), getPublishedDesign(), getBarraInicio()]);
+  const enMenu = (sc: JourneyScene) => yaEnMenuPrincipal(sc, nav);
+  const porDefecto = scenes.filter((sc) => !enMenu(sc));
+  // Lo que se configuró en el panel (Admin → Barra de inicio) manda: las secciones apagadas no salen, las prendidas salen
+  // aunque estén en el menú, y el orden es el guardado. Si se apagara todo, se vuelve a lo de siempre.
+  const configurada = hayBarraConfigurada(barra);
+  const elegidas = configurada ? aplicarBarra(scenes, barra, (sc) => !enMenu(sc)) : porDefecto;
+  const visibles = elegidas;
   // «Inicio» abre siempre el recorrido con la foto de los novillos en la pradera, sea cual sea la primera sección.
   const inicio: JourneyScene = {
     id: "inicio",
@@ -215,7 +227,7 @@ export async function PortalJourney() {
     pos: "50% 100%",
     alt: "Novillos de pasto en una pradera verde de Colombia al amanecer",
   };
-  const resto = visibles.length >= 2 ? visibles : scenes;
+  const resto = configurada ? (visibles.length ? visibles : porDefecto) : visibles.length >= 2 ? visibles : scenes;
   // Los banners del carrusel de portada (Admin → Diseño → Publicidad): el banner de portada y los adicionales. La primera foto
   // del carrusel es también la foto de «Inicio» en escritorio.
   const banners = [design.ads.portada, ...(design.banners ?? [])].filter((b): b is NonNullable<typeof b> => Boolean(b));
@@ -223,5 +235,5 @@ export async function PortalJourney() {
   if (primera) { inicio.image = primera; inicio.pos = "50% 50%"; }
   // «Zona de pagos» va justo después de Inicio, destacada en el índice.
   const orden = [...resto.filter((sc) => sc.id === "pagos"), ...resto.filter((sc) => sc.id !== "pagos" && sc.id !== "inicio")];
-  return <ScrollWorld scenes={[inicio, ...orden]} banners={banners} />;
+  return <ScrollWorld scenes={[inicio, ...orden]} banners={banners} ordenPorUso={barra.porUso} />;
 }

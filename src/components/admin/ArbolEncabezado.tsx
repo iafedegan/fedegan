@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpDown, CheckCircle2, ChevronRight, FilePlus2, FileText, LayoutPanelTop, XCircle, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, CheckCircle2, ChevronRight, FilePlus2, FileText, LayoutPanelTop, PanelRight, XCircle, type LucideIcon } from "lucide-react";
 import { ConfigNotice } from "@/components/admin/ConfigNotice";
 
 const NUM = new Intl.NumberFormat("es-CO");
@@ -46,9 +46,14 @@ export function ArbolEncabezado({ secciones, paginas, nuevas, ok, error, writabl
             Toda la estructura del portal, hasta el último nivel. Cree una sección, una subsección o una página en cualquier punto con «Añadir dentro».
           </p>
         </div>
-        <Link href="/admin/menu" className="ad-btn ad-btn-ghost">
-          <ArrowUpDown size={16} aria-hidden /> Ordenar la barra de navegación
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/menu" className="ad-btn ad-btn-ghost">
+            <ArrowUpDown size={16} aria-hidden /> Ordenar la barra de navegación
+          </Link>
+          <Link href="/admin/barra-inicio" className="ad-btn ad-btn-ghost">
+            <PanelRight size={16} aria-hidden /> Barra de inicio (activar y ordenar)
+          </Link>
+        </div>
       </header>
 
       {ok && <Aviso ok>{ok}</Aviso>}

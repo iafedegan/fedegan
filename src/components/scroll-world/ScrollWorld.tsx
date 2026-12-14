@@ -84,15 +84,15 @@ function EnterLink({ scene, className }: { scene: JourneyScene; className?: stri
 
 // Recorrido a pantalla completa por los locales del portal: el scroll conduce una cámara que
 // avanza de foto en foto (cada una real, de finca), con un empuje continuo entre escenas.
-export function ScrollWorld({ scenes: base, banners = [] }: { scenes: JourneyScene[]; banners?: AdConfig[] }) {
+export function ScrollWorld({ scenes: base, banners = [], ordenPorUso = true }: { scenes: JourneyScene[]; banners?: AdConfig[]; /** Con permiso de la persona, sube las secciones que más visita. El panel (Barra de inicio) lo puede apagar. */ ordenPorUso?: boolean }) {
   // Con permiso de la persona, las secciones que más visita pasan primero en el recorrido y en la lista.
   const usoTxt = useSyncExternalStore(suscribirUso, instantaneaUso, () => "");
   // «Inicio» queda siempre de primero; el resto se reordena por uso.
   const scenes = useMemo(() => {
-    const ord = ordenarPorUso(base, parseUso(usoTxt));
+    const ord = ordenPorUso ? ordenarPorUso(base, parseUso(usoTxt)) : base;
     const fijas = ["inicio", "pagos"];
     return [...fijas.flatMap((id) => ord.filter((s) => s.id === id)), ...ord.filter((s) => !fijas.includes(s.id))];
-  }, [base, usoTxt]);
+  }, [base, usoTxt, ordenPorUso]);
   const K = scenes.length - 1;
   // Orden de la lista lateral: «Zona de pagos» arriba de «Inicio», ambas fijas (no se reordenan por uso). El recorrido, en cambio,
   // sigue empezando por «Inicio»: solo cambia cómo se muestran en la lista (cada botón conserva el número de su escena).
