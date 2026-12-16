@@ -49,16 +49,16 @@ const fMono = JetBrains_Mono({ subsets: ["latin"], weight: ["500"], variable: "-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   alternates: { canonical: "./" },
+  // Sin título ni descripción propios: cada página hereda los suyos (Next los copia de `title` y `description`),
+  // y `url: "./"` apunta a la página que se comparte, no a la portada.
   openGraph: {
     type: "website",
     locale: "es_CO",
     siteName: "FEDEGÁN",
-    url: "/",
-    title: "FEDEGÁN · Federación Colombiana de Ganaderos",
-    description: "Noticias, programas, publicaciones, servicios y cifras del sector ganadero colombiano.",
+    url: "./",
     images: [{ url: "/brand/fedegan-icon-round.png", width: 512, height: 512, alt: "FEDEGÁN" }],
   },
-  twitter: { card: "summary", title: "FEDEGÁN · Federación Colombiana de Ganaderos", description: "Noticias, programas, publicaciones, servicios y cifras del sector ganadero colombiano.", images: ["/brand/fedegan-icon-round.png"] },
+  twitter: { card: "summary", images: ["/brand/fedegan-icon-round.png"] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   applicationName: "FEDEGÁN",
   category: "agricultura",

@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EventsExplorer } from "@/components/blocks/EventsExplorer";
 import { getEvents } from "@/lib/cms/content";
 
-export const metadata: Metadata = { title: "Eventos" };
+export const metadata: Metadata = { title: "Eventos", description: "Webinars, seminarios y foros del sector ganadero colombiano." };
 
 export default async function EventosPage() {
   const events = await getEvents();

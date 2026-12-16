@@ -7,7 +7,7 @@ import { LEVELS, getCourses, getLearner, getMyCourses } from "@/lib/lms/queries"
 import { Container } from "@/components/ui/Container";
 import { CtaBand } from "@/components/ui/Editorial";
 
-export const metadata: Metadata = { title: "Cursos" };
+export const metadata: Metadata = { title: "Cursos", description: "Cursos gratuitos y certificados de la Escuela Virtual FEDEGÁN–FNG para ganaderos, técnicos y estudiantes del sector." };
 
 // Las categorías de cada curso se agrupan en pocas áreas para que el filtro no tenga una etiqueta por curso.
 const AREAS: Record<string, string> = {

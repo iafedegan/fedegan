@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { publicationCovers } from "@/content/site";
 import { getPublication, getPublications } from "@/lib/cms/content";
+import { metaDescripcion } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await getPublications()).map((p) => ({ slug: p.slug }));
@@ -16,7 +17,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const pub = await getPublication(slug);
-  return { title: pub?.title ?? "Publicación" };
+  if (!pub) return { title: "Publicación" };
+  return { title: pub.title, description: metaDescripcion(`${pub.type}. ${pub.dek}`), openGraph: pub.coverImage ? { images: [{ url: pub.coverImage }] } : undefined };
 }
 
 export default async function PublicacionDetailPage({ params }: { params: Promise<{ slug: string }> }) {

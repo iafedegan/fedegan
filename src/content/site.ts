@@ -120,6 +120,7 @@ export const publications = [
 export const events = [
   {
     slug: "webinar-perspectivas-economicas-2026",
+    startsOn: "2026-10-14",
     month: "OCT",
     day: "14",
     kind: "Webinar",
@@ -129,6 +130,7 @@ export const events = [
   },
   {
     slug: "seminario-bienestar-animal",
+    startsOn: "2026-10-22",
     month: "OCT",
     day: "22",
     kind: "Seminario",
@@ -138,6 +140,7 @@ export const events = [
   },
   {
     slug: "foro-innovacion-sostenibilidad",
+    startsOn: "2026-11-05",
     month: "NOV",
     day: "05",
     kind: "Foro",

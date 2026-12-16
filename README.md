@@ -37,17 +37,18 @@ Sin Supabase configurado el portal funciona con el contenido de respaldo de `src
 |---|---|
 | Sistema de diseño, librería y catálogo (E1) | `src/components/ui`, `/componentes`, `docs/sistema-de-diseno.md`, `docs/inventario-componentes.md` |
 | Navegación, páginas base y legales (E2) | Menú administrable, pie, `/privacidad`, `/terminos`, `/transparencia`, `/mapa-del-sitio` |
-| Home, secciones y buscador (E3) | Home configurable con editor de diseño, `/buscador` con relevancia, accesos a servicios |
+| Home, secciones y buscador (E3) | Home configurable con editor de diseño, `/buscador` con relevancia (incluye páginas del CMS y preguntas frecuentes), accesos a servicios, «Agregar a mi calendario» en eventos |
 | Migración con redirecciones 301 (E4) | `src/content/legacy/` (305 páginas, editables en `/admin/paginas`), `src/content/legacy/redirects.ts` (299 redirecciones generadas) |
 | Infraestructura, CI y observabilidad (E5) | `.github/workflows/`, `/api/salud`, `/api/vitals`, `docs/operacion.md` |
 | Lanzamiento (E6) | `docs/lanzamiento.md` |
 | Capacitación y transferencia (E7) | `docs/manual-editor.md`, `docs/traspaso.md`, `docs/arquitectura.md` |
 | CMS con publicación programada | `/admin` (campo «Publicar desde» y tarea diaria) |
-| Seguridad, SEO y analítica con consentimiento | Cabeceras CSP/HSTS, canonical, datos estructurados, sitemap, GTM tras aceptar cookies |
+| Seguridad, SEO y analítica con consentimiento | Cabeceras CSP/HSTS, canonical y descripción propia por página, Open Graph por página, datos estructurados, sitemap, GTM tras aceptar cookies, boletín con autorización de datos |
 | Módulo A (SSO internos) | Entra ID listo; falta registrar la aplicación (`docs/traspaso.md`) |
 
 ## Documentación
 
+- [`docs/cumplimiento-tdr.md`](docs/cumplimiento-tdr.md) — matriz de cumplimiento del TDR V5.0, requisito por requisito, con su evidencia
 - [`docs/arquitectura.md`](docs/arquitectura.md) — cómo está construido y por qué
 - [`docs/operacion.md`](docs/operacion.md) — entornos, monitoreo, respaldos y lista previa al lanzamiento
 - [`docs/traspaso.md`](docs/traspaso.md) — cuentas, variables de entorno, rotación de claves y plan de salida
@@ -59,4 +60,4 @@ Sin Supabase configurado el portal funciona con el contenido de respaldo de `src
 
 ## Pendiente de decisiones o credenciales de FEDEGÁN
 
-Dominio definitivo, registro de la aplicación en Entra ID, contenedor de GTM, inventario de URLs del Drupal actual, módulo de registro de usuarios externos (opcional B) y la decisión sobre los demás módulos opcionales.
+Dominio definitivo, ejecutar `docs/migraciones/028-boletin.sql`, registro de la aplicación en Entra ID, contenedor de GTM, inventario de URLs del Drupal actual, módulo de registro de usuarios externos (opcional B) y la decisión sobre los demás módulos opcionales.

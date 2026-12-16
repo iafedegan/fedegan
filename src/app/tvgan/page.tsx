@@ -4,7 +4,7 @@ import { CalendarClock, Play } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CtaBand, Section } from "@/components/ui/Editorial";
 
-export const metadata: Metadata = { title: "TVGAN" };
+export const metadata: Metadata = { title: "TVGAN", description: "El canal del ganadero colombiano: programas, entrevistas y contenido audiovisual del sector." };
 
 const programs = [
   { accent: "216,181,88", title: "Tu Vitrina Ganadera", schedule: "Lunes a viernes · 6:00 p. m." },

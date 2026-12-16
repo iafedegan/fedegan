@@ -4,7 +4,7 @@ export type SearchResult = {
   title: string;
   excerpt: string;
   href: string;
-  type: "Noticia" | "Publicación" | "Evento" | "Página";
+  type: "Noticia" | "Publicación" | "Evento" | "Página" | "Pregunta";
 };
 
 const staticPages: SearchResult[] = [
@@ -15,6 +15,11 @@ const staticPages: SearchResult[] = [
   { title: "Preguntas frecuentes", excerpt: "Dudas comunes sobre trámites y servicios.", href: "/preguntas-frecuentes", type: "Página" },
   { title: "Contacto", excerpt: "Canales de atención y formulario de contacto.", href: "/contacto", type: "Página" },
 ];
+
+/** Preguntas frecuentes del CMS: cada una es un resultado que lleva a la página de ayuda. */
+export function faqEntries(faqs: { q: string; a: string }[]): SearchResult[] {
+  return faqs.map((f) => ({ title: f.q, excerpt: f.a.length > 200 ? `${f.a.slice(0, 199).trimEnd()}…` : f.a, href: "/preguntas-frecuentes", type: "Pregunta" as const }));
+}
 
 export function buildSearchIndex(
   news: { slug: string; title: string; dek: string }[],
@@ -36,7 +41,7 @@ function normalizar(t: string): string {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-const PESO_TIPO: Record<SearchResult["type"], number> = { Página: 3, Noticia: 2, Publicación: 2, Evento: 1 };
+const PESO_TIPO: Record<SearchResult["type"], number> = { Página: 3, Noticia: 2, Publicación: 2, Pregunta: 2, Evento: 1 };
 
 // Relevancia: cada palabra de la consulta debe aparecer (título o resumen). El título pesa más, más aún si la
 // coincidencia es de palabra completa o al inicio; la frase exacta suma, y a igual puntaje gana el tipo de contenido.

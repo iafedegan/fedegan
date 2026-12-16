@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fechaValida } from "@/lib/calendario";
 import { ArrowRight, CalendarBlank, Clock, DownloadSimple, FileText, GraduationCap, MapPin, Newspaper, Question, Scales, Television, UsersThree, Wallet } from "@phosphor-icons/react/dist/ssr";
 import { Container } from "@/components/ui/Container";
 import { Pic } from "./Pic";
@@ -91,13 +92,15 @@ export function HomeInstitucional({ d, banners }: { d: HomeData; banners: AdConf
           <div className="hi-head"><h2>Eventos y agenda</h2><Link href="/eventos">Ver todos los eventos <ArrowRight size={14} weight="bold" aria-hidden /></Link></div>
           <div className="hi-grid3">
             {d.events.slice(0, 3).map((e) => (
-              <Link key={e.slug} href={`/eventos/${e.slug}`} className="hi-ev">
-                <span className="hi-date"><small>{e.month}</small><b>{e.day}</b></span>
-                <span><small>{e.kind}</small><strong>{e.title}</strong>
+              // La ficha entera lleva al evento (enlace estirado sobre el título) y «Agregar a mi calendario» descarga su .ics:
+              // dos enlaces hermanos, porque un enlace no puede ir dentro de otro.
+              <div key={e.slug} className="hi-ev">
+                <span className="hi-date" aria-hidden><small>{e.month}</small><b>{e.day}</b></span>
+                <span><small>{e.kind}</small><Link href={`/eventos/${e.slug}`} className="hi-ev-link"><strong>{e.title}</strong></Link>
                   {e.time && <span className="hi-meta"><Clock size={14} weight="duotone" aria-hidden /> {e.time}</span>}
                   {e.place && <span className="hi-meta"><MapPin size={14} weight="duotone" aria-hidden /> {e.place}</span>}
-                  <span className="hi-meta hi-cal"><CalendarBlank size={14} weight="duotone" aria-hidden /> Agregar a mi calendario</span></span>
-              </Link>
+                  {fechaValida(e.startsOn) && <a href={`/eventos/${e.slug}/calendario`} download className="hi-meta hi-cal"><CalendarBlank size={14} weight="duotone" aria-hidden /> Agregar a mi calendario</a>}</span>
+              </div>
             ))}
           </div>
         </section>

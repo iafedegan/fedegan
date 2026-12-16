@@ -6,7 +6,7 @@ import { CtaBand, Section } from "@/components/ui/Editorial";
 import { AccessHub } from "@/components/blocks/Accesos";
 import { excerptOf, getLegacyPage, getLegacySection, legacyHref } from "@/content/legacy";
 
-export const metadata: Metadata = { title: "Servicios en línea" };
+export const metadata: Metadata = { title: "Servicios en línea", description: "Pagos, trámites y consultas de FEDEGÁN–FNG para ganaderos y aliados del sector." };
 
 const otros = [
   { label: "Atención y servicios a la ciudadanía", href: "/seccion/atencion-ciudadania", text: "Canales oficiales, correos y horarios de atención." },

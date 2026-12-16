@@ -7,7 +7,7 @@ import { PublicationsExplorer } from "@/components/blocks/PublicationsExplorer";
 import { publicationCovers } from "@/content/site";
 import { getPublications } from "@/lib/cms/content";
 
-export const metadata: Metadata = { title: "Publicaciones" };
+export const metadata: Metadata = { title: "Publicaciones", description: "Informes, manuales y boletines institucionales del sector ganadero." };
 
 export default async function PublicacionesPage() {
   const publications = await getPublications();

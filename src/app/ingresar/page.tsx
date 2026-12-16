@@ -8,7 +8,7 @@ import { destinoTrasIngresar } from "@/lib/access";
 import { Container } from "@/components/ui/Container";
 import { SignInPanel } from "@/components/blocks/SignInPanel";
 
-export const metadata: Metadata = { title: "Iniciar sesión" };
+export const metadata: Metadata = { title: "Iniciar sesión", description: "Ingrese a Mi FEDEGÁN con su cuenta institucional o de ganadero para acceder a sus servicios." };
 
 export default async function IngresarPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
   // Quien viene de la Escuela Virtual usa su ingreso propio (ganaderos y aliados), nunca el del portal.

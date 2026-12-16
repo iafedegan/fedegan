@@ -105,7 +105,7 @@ const eventDescription =
 export const getEvents = cache(async (): Promise<Evento[]> => {
   const data = await rows("events", { column: "starts_on" });
   if (!data) {
-    return seed.events.map((e) => ({ ...e, startsOn: "", description: eventDescription }));
+    return seed.events.map((e) => ({ ...e, description: eventDescription }));
   }
   return data.map((r) => {
     const startsOn = str(r.starts_on);

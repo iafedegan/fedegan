@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/ui/LegalPage";
 import { legales } from "@/content/accesos";
 
-export const metadata: Metadata = { title: "Política de privacidad y datos personales", alternates: { canonical: "/privacidad" } };
+export const metadata: Metadata = { title: "Política de privacidad y datos personales", description: "Cómo FEDEGÁN–FNG trata sus datos personales en este portal, conforme a la Ley 1581 de 2012.", alternates: { canonical: "/privacidad" } };
 
 export default function PrivacidadPage() {
   return (

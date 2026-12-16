@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { AccessHub, AvisosGrouped, PresidentColumn } from "@/components/blocks/Accesos";
 import { ContactChannels } from "@/components/blocks/ContactChannels";
 
-export const metadata: Metadata = { title: "Pagos, trámites y avisos" };
+export const metadata: Metadata = { title: "Pagos, trámites y avisos", description: "Pague la cuota, consulte su registro, radique una solicitud y vea los avisos vigentes, todo en un solo lugar." };
 
 export default function AccesosPage() {
   return (

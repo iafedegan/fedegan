@@ -38,3 +38,4 @@ En `docs/migraciones/`, en orden (000, 001, 002, 003…), idempotentes. Ejecutar
 3. Las redirecciones 301 de las páginas migradas se generan solas (`src/content/legacy/redirects.ts`); cargar además el inventario de URLs del Drupal actual en `legacyRedirects` (`next.config.ts`) y comprobar con `npm run verificar:redirecciones -- <url>`.
 4. Crear el contenedor de GTM y poner `NEXT_PUBLIC_GTM_ID`.
 5. Fijar `CRON_SECRET` en Vercel.
+6. Ejecutar `docs/migraciones/028-boletin.sql` (boletín del pie) y revisar `/admin/boletin`.

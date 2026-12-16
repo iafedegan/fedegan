@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { LayoutSwitchDemo } from "@/components/blocks/LayoutSwitchDemo";
 
-export const metadata: Metadata = { title: "Catálogo de componentes" };
+export const metadata: Metadata = { title: "Catálogo de componentes", description: "Inventario navegable de tokens, componentes base y bloques de página del sistema de diseño de FEDEGÁN–FNG. Sirve como referencia de gobierno para el equipo…" };
 
 function Swatch({ name, varName }: { name: string; varName: string }) {
   return (

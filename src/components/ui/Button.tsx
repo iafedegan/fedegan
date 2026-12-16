@@ -27,6 +27,8 @@ interface ButtonProps {
   href?: string;
   /** Abre el enlace en una pestaña nueva (sitios externos). */
   external?: boolean;
+  /** Descarga el archivo del enlace (por ejemplo un .ics) en vez de navegar. */
+  download?: boolean;
   variant?: Variant;
   size?: Size;
   className?: string;
@@ -39,6 +41,7 @@ export function Button({
   children,
   href,
   external,
+  download,
   variant = "primary",
   size = "md",
   className = "",
@@ -47,6 +50,13 @@ export function Button({
   disabled,
 }: ButtonProps) {
   const cls = `${base} ${variants[variant]} ${sizes[size]} ${className}`;
+  if (href && download) {
+    return (
+      <a href={href} download className={cls}>
+        {children}
+      </a>
+    );
+  }
   if (href && external) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>

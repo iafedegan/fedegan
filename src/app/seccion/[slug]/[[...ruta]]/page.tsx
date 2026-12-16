@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Observatorio } from "@/components/observatorio/Observatorio";
 import { LegacySectionPage } from "@/components/legacy/LegacySectionPage";
-import { legacyParams } from "@/content/legacy";
+import { excerptOf, legacyParams } from "@/content/legacy";
+import { metaDescripcion } from "@/lib/seo";
 import { getPage, getSection } from "@/lib/cms/nodos";
 
 // Secciones aún sin contenido copiado del portal actual.
@@ -28,9 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (section) {
     const key = ruta.length ? ruta.map((s) => decodeURIComponent(s)).join("/") : section.landing;
     const page = await getPage(key);
-    return { title: ruta.length && page ? page.title : section.label };
+    // La descripción sale del primer párrafo con contenido de la página (TDR §6.4: metaetiquetas propias por página).
+    const description = page ? metaDescripcion(excerptOf(page, 220)) : undefined;
+    return { title: ruta.length && page ? page.title : section.label, description };
   }
-  return { title: pendientes[slug]?.nombre ?? "Sección" };
+  return { title: pendientes[slug]?.nombre ?? "Sección", description: pendientes[slug]?.descripcion };
 }
 
 export default async function SeccionPage({ params }: { params: Promise<Params> }) {

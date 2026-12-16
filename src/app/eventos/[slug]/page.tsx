@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { eventAccents } from "@/content/site";
 import { getEvent, getEvents } from "@/lib/cms/content";
+import { fechaValida } from "@/lib/calendario";
+import { metaDescripcion } from "@/lib/seo";
 import { FormInscripcion } from "@/components/eventos/FormInscripcion";
 import { formularioDe, inscripcionesDisponibles } from "@/lib/cms/inscripciones";
 
@@ -19,7 +21,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const event = await getEvent(slug);
-  return { title: event?.title ?? "Evento" };
+  if (!event) return { title: "Evento" };
+  return { title: event.title, description: metaDescripcion(`${event.kind} · ${event.day} ${event.month} · ${event.place.replace(/\.+$/, "")}. ${event.description}`) };
 }
 
 export default async function EventoDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -60,9 +63,12 @@ export default async function EventoDetailPage({ params }: { params: Promise<{ s
           </Card>
         </div>
         <p className="mt-8 text-lg leading-relaxed text-[var(--text-muted)]">{event.description}</p>
-        <Button className="mt-8">
-          <CalendarPlus size={16} /> Agregar a mi calendario
-        </Button>
+        {fechaValida(event.startsOn) && (
+          // Descarga el .ics: lo abren Google Calendar, Outlook y el calendario del celular.
+          <Button href={`/eventos/${event.slug}/calendario`} download className="mt-8">
+            <CalendarPlus size={16} /> Agregar a mi calendario
+          </Button>
+        )}
         {inscribible && (
         <section id="inscripcion" aria-labelledby="insc-t" className="mt-10 rounded-3xl border border-[#dcdcd6] bg-white p-6 sm:p-8">
           <h2 id="insc-t" className="text-2xl font-bold text-[#10240f]">Inscríbase al evento</h2>

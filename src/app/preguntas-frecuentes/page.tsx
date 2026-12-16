@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { FaqAccordion } from "@/components/blocks/FaqAccordion";
 import { getFaqs } from "@/lib/cms/content";
 
-export const metadata: Metadata = { title: "Preguntas frecuentes" };
+export const metadata: Metadata = { title: "Preguntas frecuentes", description: "Resuelva sus dudas más comunes sobre trámites, servicios y procesos de FEDEGÁN–FNG." };
 
 export default async function FaqPage() {
   const faqs = await getFaqs();

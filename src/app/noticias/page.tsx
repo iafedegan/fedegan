@@ -8,7 +8,7 @@ import { NoticiaDestacada, NoticiaFila } from "@/components/blocks/NoticiaDestac
 import { NewsUnavailable } from "@/components/blocks/NewsUnavailable";
 import { getNoticias, getSecciones } from "@/lib/contexto";
 
-export const metadata: Metadata = { title: "Noticias" };
+export const metadata: Metadata = { title: "Noticias", description: "Notas, análisis y actualidad del sector ganadero colombiano, publicadas por CONtexto Ganadero." };
 
 const PAGE_SIZE = 12;
 

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { footerLinks } from "@/content/site";
 import { getLocales, getNav } from "@/lib/cms/content";
 
-export const metadata: Metadata = { title: "Mapa del sitio" };
+export const metadata: Metadata = { title: "Mapa del sitio", description: "Todas las secciones del portal en un solo lugar." };
 
 export default async function MapaDelSitioPage() {
   const [mainNav, locales] = await Promise.all([getNav(), getLocales()]);

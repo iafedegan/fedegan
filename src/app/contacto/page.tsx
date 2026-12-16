@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { contacto, pqrsdForm } from "@/content/accesos";
 import { WaveCard } from "@/components/ui/WaveCard";
 
-export const metadata: Metadata = { title: "Contacto" };
+export const metadata: Metadata = { title: "Contacto", description: "Escríbanos por PQRSD o comuníquese directamente con la Federación Colombiana de Ganaderos." };
 
 const channels = [
   { icon: Phone, label: "Teléfono", value: contacto.telefono, href: contacto.telefonoHref },

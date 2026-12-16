@@ -45,6 +45,12 @@
 .hi-pub b { margin-top: auto; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: #3d7a22; }
 .hi-ev { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: 1rem; padding: 1rem; border: 1px solid #dcdcd6; border-radius: 0.6rem; background: #fff; color: #10240f; text-decoration: none; }
 .hi-ev:hover { border-color: #72bf44; }
+.hi-ev { position: relative; }
+.hi-ev:focus-within { border-color: #72bf44; box-shadow: 0 0 0 3px rgba(114, 191, 68, 0.35); }
+.hi-ev-link { color: inherit; text-decoration: none; outline: none; }
+.hi-ev-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.hi-ev .hi-cal { position: relative; z-index: 1; align-self: flex-start; text-decoration: none; }
+.hi-ev .hi-cal:hover { text-decoration: underline; }
 .hi-date { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 4rem; border-radius: 0.4rem; background: #3d7a22; color: #fff; text-transform: uppercase; }
 .hi-date small { color: #fff !important; font-weight: 800; font-size: 0.68rem; }
 .hi-date b { font-size: 1.5rem; line-height: 1; }

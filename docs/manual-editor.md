@@ -57,6 +57,9 @@ Al editar un evento (menú **Eventos → Editar**) aparece, debajo de sus datos,
 
 Antes de usarlo por primera vez hay que ejecutar `docs/migraciones/017-eventos-formulario.sql` en Supabase. Mientras no se guarde un formulario propio, el evento pide Celular, Documento y Empresa como siempre.
 
+## Boletín
+`/admin/boletin` lista los correos que se suscribieron desde el pie, con la fecha de su autorización de datos y la página desde la que lo hicieron. **Descargar CSV** trae solo las suscripciones activas, para cargarlas en la herramienta de envío. **Dar de baja** atiende una solicitud de supresión: la persona deja de salir en el CSV y queda constancia de la fecha.
+
 ## Diseño de la portada
 `/admin/diseno` trabaja en **borrador**: cambie, use *Vista previa*, y solo al pulsar **Publicar** lo ve el público. *Deshacer* vuelve a la versión anterior.
 

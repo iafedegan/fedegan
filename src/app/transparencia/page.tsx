@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/ui/LegalPage";
 import { legales, pqrsdForm } from "@/content/accesos";
 
-export const metadata: Metadata = { title: "Transparencia y acceso a la información", alternates: { canonical: "/transparencia" } };
+export const metadata: Metadata = { title: "Transparencia y acceso a la información", description: "Información institucional, normativa y canales de atención al ciudadano.", alternates: { canonical: "/transparencia" } };
 
 export default function TransparenciaPage() {
   return (

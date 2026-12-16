@@ -7,7 +7,7 @@ import { PhotoCard } from "@/components/ui/PhotoCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CtaBand, Section, Timeline } from "@/components/ui/Editorial";
 
-export const metadata: Metadata = { title: "Quiénes somos" };
+export const metadata: Metadata = { title: "Quiénes somos", description: "Federación Colombiana de Ganaderos: gremio sin ánimo de lucro que administra el Fondo Nacional del Ganado y representa a los productores bovinos del país." };
 
 const FOUNDED = 1963;
 const YEARS = new Date().getFullYear() - FOUNDED;

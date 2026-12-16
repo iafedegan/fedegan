@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/ui/LegalPage";
 import { legales } from "@/content/accesos";
 
-export const metadata: Metadata = { title: "Términos y condiciones de uso", alternates: { canonical: "/terminos" } };
+export const metadata: Metadata = { title: "Términos y condiciones de uso", description: "Reglas de uso de este portal y de los contenidos de FEDEGÁN–FNG.", alternates: { canonical: "/terminos" } };
 
 export default function TerminosPage() {
   return (

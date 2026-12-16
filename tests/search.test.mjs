@@ -27,3 +27,10 @@ test("todos los términos deben aparecer", () => {
   assert.deepEqual(search(index, "gestión seminario").map((x) => x.href), ["/eventos/bienestar"]);
   assert.deepEqual(search(index, "inexistente"), []);
 });
+
+test("las preguntas frecuentes del CMS se pueden buscar", async () => {
+  const { faqEntries } = await import("../src/lib/search-index.ts");
+  const r = search([...index, ...faqEntries([{ q: "¿Cómo pago la cuota de fomento?", a: "Por PSE desde la página de recaudo." }])], "cuota fomento");
+  assert.equal(r[0]?.type, "Pregunta");
+  assert.equal(r[0]?.href, "/preguntas-frecuentes");
+});

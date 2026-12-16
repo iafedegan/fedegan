@@ -19,7 +19,13 @@ export const adminNav: AdminNavGroup[] = [
       { label: "Abrir el chat", href: "/gcd", icon: "chat", external: true },
     ],
   },
-  { group: "Formularios", items: [{ label: "Formularios", href: "/admin/formularios", icon: "form" }] },
+  {
+    group: "Formularios",
+    items: [
+      { label: "Formularios", href: "/admin/formularios", icon: "form" },
+      { label: "Boletín", href: "/admin/boletin", icon: "newspaper" },
+    ],
+  },
   {
     group: "Sitio",
     items: [

@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SignOutButton } from "@/components/layout/SignOutButton";
 import { WaveCard } from "@/components/ui/WaveCard";
 
-export const metadata: Metadata = { title: "Mi FEDEGÁN" };
+export const metadata: Metadata = { title: "Mi FEDEGÁN", description: "Mi FEDEGÁN: el espacio personal de ganaderos, afiliados y aliados para sus trámites, cursos y servicios del ecosistema FEDEGÁN–FNG." };
 
 
 const quick = [
