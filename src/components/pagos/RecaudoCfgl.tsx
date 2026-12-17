@@ -10,7 +10,7 @@ import { ley, pagosActual } from "@/content/pagos";
 export function PagueAquiPse() {
   return (
     <a href={pagosActual} target="_blank" rel="noopener noreferrer" aria-label="Pague aquí con PSE – Pagos Seguros en Línea (se abre en otra pestaña)" className="block rounded-[1.25rem] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-      <Image src="/pagos/pse-pague-aqui.png" alt="PSE · Pague aquí" width={520} height={515} className="mx-auto h-auto w-full max-w-[15rem]" />
+      <Image src="/brand/pse-pague-aqui.png" alt="PSE · Pague aquí" width={520} height={515} className="mx-auto h-auto w-full max-w-[15rem]" />
     </a>
   );
 }
