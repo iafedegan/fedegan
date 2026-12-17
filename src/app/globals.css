@@ -391,7 +391,9 @@ h1, h2, h3, h4, h5, h6 {
 }
 @keyframes read-grow { to { transform: scaleX(1); } }
 
-.article-body { color: var(--text); font-size: 1.08rem; line-height: 1.8; }
+.article-body { color: var(--text); font-size: 1.08rem; line-height: 1.8; overflow-wrap: break-word; }
+/* Direcciones largas en el cuerpo de las noticias: se parten en cualquier punto en vez de salirse de la pantalla. */
+.article-body a { overflow-wrap: anywhere; }
 .article-body > * + * { margin-top: 1.25rem; }
 .article-body h2, .article-body h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.2; color: var(--text); margin-top: 2.2rem; }
 .article-body h2 { font-size: 1.75rem; }

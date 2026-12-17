@@ -8,6 +8,8 @@ import { UploadDocs } from "./UploadDocs";
 import { EntryExplorer, type ExplorerEntry } from "./EntryExplorer";
 import { DocList, tarjetasDeDocumentos } from "./DocList";
 import { DocCard } from "./DocCard";
+import { Diagrama } from "@/components/diagramas/Diagrama";
+import { diagramaDeIncrustado } from "@/content/diagramas";
 import { piezasDeParrafo, tarjetasDeTextos, tipoDeUrl } from "@/lib/cms/documentos-tarjetas";
 
 // Celdas con varias líneas: los enlaces sueltos van como lista y el resto como párrafos.
@@ -259,6 +261,11 @@ export function LegacyContent({ blocks, lead: allowLead = true, preview = false,
 
     if (b.t === "upload") {
       nodes.push(<UploadDocs key={key} label={b.text ?? "Cargar documentos"} preview={preview} />);
+      continue;
+    }
+
+    if (b.t === "embed" && diagramaDeIncrustado(b.text ?? "")) {
+      nodes.push(<Diagrama key={key} id={diagramaDeIncrustado(b.text ?? "")!} />);
       continue;
     }
 

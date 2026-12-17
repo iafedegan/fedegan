@@ -86,6 +86,12 @@
 | `Spotlight` | `src/components/design/Spotlight.tsx` | Brillo que sigue al cursor sobre las tarjetas .mx-card hijas (delegación de eventos). |
 | `Ticker` | `src/components/design/Ticker.tsx` | Cintillo de titulares con mensajes propios del editor. Se detiene si hay preferencia de movimiento reducido. |
 
+## diagramas
+
+| Componente | Archivo | Descripción |
+|---|---|---|
+| `Diagrama` | `src/components/diagramas/Diagrama.tsx` | Diagramas que en el portal anterior eran imágenes. Todos se leen en cualquier ancho: los de varias columnas |
+
 ## eventos
 
 | Componente | Archivo | Descripción |
@@ -265,4 +271,4 @@
 | `FacebookIcon`, `XIcon`, `InstagramIcon`, `YoutubeIcon`, `LinkedinIcon` | `src/components/ui/SocialIcons.tsx` | Íconos de redes sociales (Facebook, X, Instagram, YouTube, LinkedIn). |
 | `WaveCard` | `src/components/ui/WaveCard.tsx` | Colores de marca (manual de CONtexto): esmeralda, oro y niebla verde. |
 
-**Total:** 234 componentes en 16 carpetas.
+**Total:** 235 componentes en 17 carpetas.

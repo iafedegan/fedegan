@@ -9,6 +9,8 @@ import { DocList } from "./DocList";
 import { Fila } from "./Fila";
 import { ElementoExtra } from "./ElementosExtra";
 import { Inline } from "./Inline";
+import { Diagrama } from "@/components/diagramas/Diagrama";
+import { diagramaDeImagen } from "@/content/diagramas";
 import { botonBase, botonClase, enlaceSeguro, esExterno, imagenSegura, Vinculo } from "./comun";
 
 // Los elementos del constructor de páginas, tal como se ven en el sitio. Los datos se leen con `elementoDeBloque`
@@ -26,6 +28,9 @@ function Boton({ el }: { el: De<"button"> }) {
 }
 
 function Imagen({ el }: { el: De<"image"> }) {
+  // Organigramas, ciclos y tablas que eran imágenes se pintan como diagramas en HTML.
+  const diagrama = diagramaDeImagen(el.src);
+  if (diagrama) return <Diagrama id={diagrama} />;
   const src = imagenSegura(el.src);
   if (!src) return null;
   return (
